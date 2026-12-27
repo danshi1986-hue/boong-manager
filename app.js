@@ -1,6 +1,6 @@
 /* Chantis Boong-Manager – Oberfläche. Spiellogik liegt in logik.js. */
 'use strict';
-const VERSION = '1.0';
+const VERSION = '1.1';
 const SAVE_KEY = 'chantis-boong-manager-v1';
 const $ = sel => document.querySelector(sel);
 const inhalt = () => $('#inhalt');
@@ -9,7 +9,13 @@ let ansicht = 'start';        // aktuelle Hauptansicht
 let tabStatus = { mannschaft: 'mannschaft', vertraege: 'trikot', schreibtisch: 'schreibtisch', stadion: 'stadion', uebersicht: 'tabelle' };
 let startAuswahl = { trainer: 0, verein: 12, schwierigkeit: 1 }; // 0=gut 1=mittel 2=schlecht
 const SCHWIERIGKEITEN = [['gut', 'leicht'], ['mittel', 'mittel'], ['schlecht', 'schwer']];
-let config = { ballTempo: 'mittel', ton: true };
+const CONFIG_KEY = 'chantis-boong-manager-config';
+let config = { ballTempo: 'mittel', ton: true, animationen: true };
+try { const c = JSON.parse(localStorage.getItem(CONFIG_KEY) || 'null'); if (c) config = Object.assign(config, c); } catch (e) { /* Standardwerte */ }
+function configSpeichern() {
+  try { localStorage.setItem(CONFIG_KEY, JSON.stringify(config)); } catch (e) { /* egal */ }
+  document.body.classList.toggle('ohneAnim', !config.animationen);
+}
 
 /* ---------- Helfer ---------- */
 function esc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -88,6 +94,98 @@ function spielerSVG(sp, verein, groesse) {
     '<circle cx="25" cy="23" r="1.7" fill="#222"/><circle cx="35" cy="23" r="1.7" fill="#222"/>' +
     '<path d="M26 31 Q30 33 34 31" stroke="#222" stroke-width="1.6" fill="none"/></svg>';
 }
+/* ---------- Prozedurale Spieler-Figuren (v1.1) ----------
+   Ganzkörper-Comic-Figuren: Körperbau folgt der sichtbaren Stärke
+   (L.figurParameter): schwach = dick & ungepflegt, stark = athletisch.
+   Die Figur zeigt exakt den Wert, der auch auf der Karte steht. */
+function figurStaerke(sp) {
+  if (S && S.kader && S.kader.indexOf(sp) >= 0) { const e = L.effektiv(S, sp); return e > 0 ? e : sp.form; }
+  return sp.form;
+}
+function spielerFigurSVG(sp, verein, opts) {
+  opts = opts || {};
+  const breite = opts.breite || 54;
+  const staerke = opts.staerke != null ? opts.staerke : figurStaerke(sp);
+  const p = L.figurParameter(staerke, sp.id || 0);
+  const f1 = verein[4], f2 = verein[5];
+  const haut = ['#f6cf9f', '#e5b98c', '#c98d5f', '#8a5a33'][p.haut];
+  const haarF = ['#191919', '#6e4a2f', '#e8c832', '#a8321e', '#888888'][p.haarFarbe];
+  const zahlFarbe = ['#ffffff', '#f7d117', '#e8c832', '#fdfdf5'].indexOf((f1 || '').toLowerCase()) >= 0 ? '#111111' : '#ffffff';
+  const r1 = n => Math.round(n * 10) / 10;
+  const sx = p.schulterHalb, sy = p.schulterY, bx = p.bauchHalb, tx = p.tailleHalb;
+  let g = '';
+  // Beine (oder gefaltet beim Hocken)
+  const beinAbstand = tx * 0.42;
+  if (opts.hockend) {
+    g += '<ellipse cx="' + r1(50 - beinAbstand) + '" cy="146" rx="10" ry="8" fill="' + f2 + '" stroke="#222" stroke-width="1.6"/>' +
+         '<ellipse cx="' + r1(50 + beinAbstand) + '" cy="146" rx="10" ry="8" fill="' + f2 + '" stroke="#222" stroke-width="1.6"/>' +
+         '<ellipse cx="' + r1(50 - beinAbstand - 9) + '" cy="160" rx="8" ry="4.5" fill="#222"/>' +
+         '<ellipse cx="' + r1(50 + beinAbstand + 9) + '" cy="160" rx="8" ry="4.5" fill="#222"/>';
+  } else {
+    [-1, 1].forEach(seite => {
+      const cx = 50 + seite * beinAbstand;
+      g += '<g class="bein ' + (seite < 0 ? 'beinL' : 'beinR') + '"><path d="M' + r1(cx - p.beinHalb) + ' 122 L' + r1(cx + p.beinHalb) + ' 122 L' + r1(cx + p.beinHalb - 1.2) + ' 150 L' + r1(cx - p.beinHalb + 1.2) + ' 150 Z" fill="' + haut + '" stroke="#222" stroke-width="1.4"/>' +
+        (p.waden > 0.2 ? '<ellipse cx="' + r1(cx) + '" cy="140" rx="' + r1(p.beinHalb * (0.55 + 0.5 * p.waden)) + '" ry="6.5" fill="' + haut + '" stroke="#222" stroke-width="1.1"/>' : '') +
+        '<rect x="' + r1(cx - p.beinHalb + 0.6) + '" y="148" width="' + r1(p.beinHalb * 2 - 1.2) + '" height="7" fill="#ffffff" stroke="#222" stroke-width="1"/>' +
+        '<path d="M' + r1(cx - p.beinHalb - 1.5) + ' 162 Q' + r1(cx) + ' 154 ' + r1(cx + p.beinHalb + 2.5) + ' 162 Z" fill="#222"/></g>';
+    });
+  }
+  // Hose
+  g += '<path d="M' + r1(50 - tx - 2) + ' 102 L' + r1(50 + tx + 2) + ' 102 L' + r1(50 + tx) + ' 126 L' + r1(50 + beinAbstand + p.beinHalb) + ' 126 L' + r1(50 + 2) + ' 112 L' + r1(50 - 2) + ' 112 L' + r1(50 - beinAbstand - p.beinHalb) + ' 126 L' + r1(50 - tx) + ' 126 Z" fill="' + f2 + '" stroke="#222" stroke-width="1.8"/>';
+  // Arme (Ärmel in f2, dann Haut; Bizeps-Wölbung bei Athleten)
+  [-1, 1].forEach(seite => {
+    const ax = 50 + seite * sx, ex = 50 + seite * (sx + 5 + p.t * 3), hx = 50 + seite * (tx + 6);
+    const mx = (ax + ex) / 2, my = (sy + 4 + 86) / 2;
+    g += '<g class="arm ' + (seite < 0 ? 'armL' : 'armR') + '"><path d="M' + r1(ax) + ' ' + r1(sy + 3) + ' L' + r1(ex) + ' 86" stroke="' + f2 + '" stroke-width="' + r1(p.armDicke + 3.5) + '" stroke-linecap="round" fill="none"/>' +
+      (p.bizeps > 0.15 ? '<ellipse cx="' + r1(mx) + '" cy="' + r1(my) + '" rx="' + r1(p.armDicke * 0.62 * p.bizeps + 1.5) + '" ry="' + r1(p.armDicke * 0.95) + '" fill="' + f2 + '" stroke="#222" stroke-width="1" transform="rotate(' + (seite * -18) + ' ' + r1(mx) + ' ' + r1(my) + ')"/>' : '') +
+      '<path d="M' + r1(ex) + ' 86 L' + r1(hx) + ' 106" stroke="' + haut + '" stroke-width="' + r1(p.armDicke) + '" stroke-linecap="round" fill="none"/>' +
+      '<circle cx="' + r1(hx) + '" cy="108" r="' + r1(p.armDicke * 0.52) + '" fill="' + haut + '" stroke="#222" stroke-width="1"/></g>';
+  });
+  // Torso (Trikot)
+  g += '<path d="M' + r1(50 - sx) + ' ' + r1(sy) + ' C ' + r1(50 - bx - 3) + ' 74, ' + r1(50 - bx) + ' 88, ' + r1(50 - tx) + ' 106 L' + r1(50 + tx) + ' 106 C ' + r1(50 + bx) + ' 88, ' + r1(50 + bx + 3) + ' 74, ' + r1(50 + sx) + ' ' + r1(sy) + ' Q50 ' + r1(sy + 7) + ' ' + r1(50 - sx) + ' ' + r1(sy) + ' Z" fill="' + f1 + '" stroke="#222" stroke-width="1.8"/>';
+  g += '<path d="M43 ' + r1(sy + 1) + ' L50 ' + r1(sy + 9) + ' L57 ' + r1(sy + 1) + ' L53 ' + r1(sy - 2) + ' L47 ' + r1(sy - 2) + ' Z" fill="' + f2 + '" stroke="#222" stroke-width="1.2"/>';
+  if (opts.nummer !== false && sp.nr) g += '<text x="50" y="' + r1(sy + 34) + '" text-anchor="middle" font-size="16" font-weight="bold" fill="' + zahlFarbe + '" font-family="Tahoma" stroke="#222" stroke-width="0.4">' + sp.nr + '</text>';
+  // Kopf
+  const krx = p.kopfRx, kry = p.kopfRy, ky = 27;
+  let kopf = '<rect x="44.5" y="38" width="11" height="14" fill="' + haut + '" stroke="#222" stroke-width="1.2"/>' +
+    '<ellipse cx="' + r1(50 - krx) + '" cy="29" rx="3" ry="4.4" fill="' + haut + '" stroke="#222" stroke-width="1.2"/>' +
+    '<ellipse cx="' + r1(50 + krx) + '" cy="29" rx="3" ry="4.4" fill="' + haut + '" stroke="#222" stroke-width="1.2"/>' +
+    '<ellipse cx="50" cy="' + ky + '" rx="' + r1(krx) + '" ry="' + r1(kry) + '" fill="' + haut + '" stroke="#222" stroke-width="1.8"/>';
+  if (p.doppelkinn > 0.03) kopf += '<path d="M' + r1(50 - krx * 0.6) + ' ' + r1(ky + kry - 3) + ' Q50 ' + r1(ky + kry + 3.5) + ' ' + r1(50 + krx * 0.6) + ' ' + r1(ky + kry - 3) + '" stroke="#b98a5e" stroke-width="1.6" fill="none" opacity="' + r1(p.doppelkinn) + '"/>';
+  if (p.stoppeln > 0.03) {
+    let punkte = ''; let saat = (Math.abs(sp.id || 1) * 97) % 997;
+    for (let i = 0; i < 16; i++) { saat = (saat * 37 + 11) % 997; const px = 50 - krx * 0.72 + (saat / 997) * krx * 1.44; saat = (saat * 37 + 11) % 997; const py = ky + kry - 8 + (saat / 997) * 7; punkte += '<circle cx="' + r1(px) + '" cy="' + r1(py) + '" r="0.75" fill="#3a2c1c"/>'; }
+    kopf += '<g opacity="' + r1(p.stoppeln * 0.75) + '">' + punkte + '</g>';
+  }
+  // Haare
+  if (p.haarStil === 0) kopf += '<path d="M' + r1(50 - krx) + ' 25 Q' + r1(50 - krx) + ' ' + r1(ky - kry - 7) + ' 50 ' + r1(ky - kry - 7) + ' Q' + r1(50 + krx) + ' ' + r1(ky - kry - 7) + ' ' + r1(50 + krx) + ' 25 Q' + r1(50 + krx * 0.45) + ' ' + r1(ky - kry + 3) + ' 50 ' + r1(ky - kry + 4) + ' Q' + r1(50 - krx * 0.45) + ' ' + r1(ky - kry + 3) + ' ' + r1(50 - krx) + ' 25Z" fill="' + haarF + '"/>';
+  else if (p.haarStil === 1) kopf += '<path d="M' + r1(50 - krx) + ' 21 Q50 ' + r1(ky - kry - 8) + ' ' + r1(50 + krx) + ' 21 L' + r1(50 + krx) + ' 16 Q50 ' + r1(ky - kry - 2) + ' ' + r1(50 - krx) + ' 16Z" fill="' + haarF + '"/>';
+  else if (p.haarStil === 2) kopf += '<ellipse cx="' + r1(50 - krx * 0.35) + '" cy="' + r1(ky - kry * 0.45) + '" rx="4.5" ry="2.4" fill="#ffffff" opacity="0.4" transform="rotate(-18 44 18)"/>';
+  else if (p.haarStil === 3) kopf += '<path d="M' + r1(50 - krx) + ' 24 L' + r1(50 - krx * 0.8) + ' ' + r1(ky - kry - 8) + ' L' + r1(50 - krx * 0.45) + ' ' + r1(ky - kry + 1) + ' L' + r1(50 - krx * 0.2) + ' ' + r1(ky - kry - 9) + ' L50 ' + r1(ky - kry + 1) + ' L' + r1(50 + krx * 0.2) + ' ' + r1(ky - kry - 8) + ' L' + r1(50 + krx * 0.5) + ' ' + r1(ky - kry + 1) + ' L' + r1(50 + krx * 0.85) + ' ' + r1(ky - kry - 7) + ' L' + r1(50 + krx) + ' 24 Q50 ' + r1(ky - kry + 6) + ' ' + r1(50 - krx) + ' 24Z" fill="' + haarF + '"/>';
+  else kopf += '<path d="M' + r1(50 - krx) + ' 25 Q' + r1(50 - krx) + ' ' + r1(ky - kry - 7) + ' 50 ' + r1(ky - kry - 7) + ' Q' + r1(50 + krx) + ' ' + r1(ky - kry - 7) + ' ' + r1(50 + krx) + ' 25 Q' + r1(50 + krx * 0.3) + ' ' + r1(ky - kry + 2) + ' ' + r1(50 - krx * 0.2) + ' ' + r1(ky - kry + 3) + ' Q' + r1(50 - krx * 0.7) + ' ' + r1(ky - kry + 3) + ' ' + r1(50 - krx) + ' 25Z" fill="' + haarF + '"/><path d="M' + r1(50 + krx * 0.3) + ' ' + r1(ky - kry) + ' L' + r1(50 + krx * 0.3) + ' 24" stroke="' + haut + '" stroke-width="1.4"/>';
+  // Augen (mit Blinzel-Gruppe) & Brauen
+  const ax = krx * 0.38, ay = ky - 1;
+  const augen = '<ellipse cx="' + r1(50 - ax) + '" cy="' + ay + '" rx="3.6" ry="' + r1(3.6 * p.augenOffen + 0.5) + '" fill="#fff" stroke="#222" stroke-width="0.9"/>' +
+    '<ellipse cx="' + r1(50 + ax) + '" cy="' + ay + '" rx="3.6" ry="' + r1(3.6 * p.augenOffen + 0.5) + '" fill="#fff" stroke="#222" stroke-width="0.9"/>' +
+    '<circle cx="' + r1(50 - ax) + '" cy="' + ay + '" r="1.7" fill="#222"/>' +
+    '<circle cx="' + r1(50 + ax + p.augenVersatz * 0.4) + '" cy="' + r1(ay + p.augenVersatz) + '" r="1.7" fill="#222"/>' +
+    (p.t > 0.6 ? '<circle cx="' + r1(50 - ax + 1) + '" cy="' + r1(ay - 1) + '" r="0.6" fill="#fff"/><circle cx="' + r1(50 + ax + 1) + '" cy="' + r1(ay - 1) + '" r="0.6" fill="#fff"/>' : '');
+  kopf += '<g class="augen">' + augen + '</g>';
+  const bh = p.brauenHoch;
+  kopf += '<path d="M' + r1(50 - ax - 4) + ' ' + r1(ay - 7 - bh) + ' Q' + r1(50 - ax) + ' ' + r1(ay - 9.5 - bh) + ' ' + r1(50 - ax + 4) + ' ' + r1(ay - 7 - bh + (1 - p.t) * 1.6) + '" stroke="#222" stroke-width="1.7" fill="none"/>' +
+          '<path d="M' + r1(50 + ax - 4) + ' ' + r1(ay - 7 - bh + (1 - p.t) * 1.6) + ' Q' + r1(50 + ax) + ' ' + r1(ay - 9.5 - bh) + ' ' + r1(50 + ax + 4) + ' ' + r1(ay - 7 - bh) + '" stroke="#222" stroke-width="1.7" fill="none"/>';
+  kopf += '<path d="M50 ' + r1(ky + 3) + ' Q52.5 ' + r1(ky + 7) + ' 50 ' + r1(ky + 8.5) + '" stroke="#c98d5f" stroke-width="1.4" fill="none"/>';
+  // Mund
+  if (p.mundArt === 'zahnluecke') kopf += '<rect x="43" y="' + r1(ky + 11) + '" width="14" height="6.5" rx="2.5" fill="#5a1f1f" stroke="#222" stroke-width="1.1"/><rect x="43.8" y="' + r1(ky + 11.6) + '" width="12.4" height="3" fill="#fff"/><rect x="48.7" y="' + r1(ky + 11.4) + '" width="2.6" height="3.4" fill="#5a1f1f"/>';
+  else if (p.mundArt === 'laecheln') kopf += '<path d="M43 ' + r1(ky + 11) + ' Q50 ' + r1(ky + 18.5) + ' 57 ' + r1(ky + 11) + '" stroke="#222" stroke-width="2" fill="none"/>';
+  else kopf += '<path d="M44.5 ' + r1(ky + 13.5) + ' Q50 ' + r1(ky + 15) + ' 55.5 ' + r1(ky + 13.5) + '" stroke="#222" stroke-width="1.8" fill="none"/>';
+  if (p.schweiss) kopf += '<g fill="#7ec8f7" stroke="#2277aa" stroke-width="0.9"><path d="M' + r1(50 - krx - 4) + ' 16 q3.4 5.4 0 8 q-3.4 -2.6 0 -8Z"/><path d="M' + r1(50 + krx + 1) + ' 10 q3.4 5.4 0 8 q-3.4 -2.6 0 -8Z"/></g>';
+  const innen = '<g' + (p.neigung > 0.3 ? ' transform="rotate(' + r1(p.neigung) + ' 50 164)"' : '') + '>' + g + '<g class="kopf">' + kopf + '</g></g>';
+  const inhaltFigur = opts.hockend ? '<g transform="translate(0 30) scale(1 0.82)">' + innen + '</g>' : innen;
+  if (opts.nurInnen) return inhaltFigur;
+  return '<svg class="spielerFigur ' + (opts.klasse || '') + '" style="animation-delay:-' + ((Math.abs(sp.id || 0) % 7) * 0.53).toFixed(2) + 's" width="' + breite + '" height="' + Math.round(breite * 1.68) + '" viewBox="0 0 100 168" role="img" aria-label="Spielerfigur ' + esc(sp.name || '') + ' (' + Math.round(staerke) + ' %)">' + inhaltFigur + '</svg>';
+}
+
 function stadionSVG(klein) {
   return '<svg class="karikatur" viewBox="0 0 200 110" width="100%" role="img" aria-label="Stadion">' +
     '<rect width="200" height="110" fill="#7ec8f7"/><ellipse cx="100" cy="70" rx="88" ry="34" fill="#c96f2e"/>' +
@@ -309,6 +407,7 @@ function renderMannschaft() {
   inhalt().querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tabStatus.mannschaft = b.dataset.tab; renderMannschaft(); }));
   if (tab === 'mannschaft') mannschaftEvents();
   if (tab === 'training') trainingEvents();
+  if (tab === 'foto') fotoEvents();
   statusLinks('Mannschaft aufstellen, Training verteilen – der Spieltag wartet.');
 }
 function spielerKarteHTML(sp) {
@@ -318,7 +417,7 @@ function spielerKarteHTML(sp) {
     ? '<label class="klein"><input type="radio" name="torwart" data-spieler="' + sp.id + '" ' + (sp.aktiv ? 'checked' : '') + '> spielt</label>'
     : '<label class="klein"><input type="checkbox" data-spieler="' + sp.id + '" ' + (sp.aktiv ? 'checked' : '') + '> spielt</label>';
   return '<div class="spielerKarte ' + (sp.verletzt > 0 ? 'verletzt' : '') + '"><span class="prozent">' + Math.round(L.effektiv(S, sp)) + ' %</span><span class="pos">' + sp.pos + '</span>' +
-    spielerSVG(sp, v, 40) + '<div class="mutig">' + esc(sp.name.split(' ').pop()) + '</div>' + marke + steuer + '</div>';
+    spielerFigurSVG(sp, v, { breite: 46 }) + '<div class="mutig">' + esc(sp.name.split(' ').pop()) + '</div>' + marke + steuer + '</div>';
 }
 function mannschaftHTML() {
   const st = L.aufstellungsStaerke(S);
@@ -365,7 +464,7 @@ function spielerDialog(id) {
   const sp = S.kader.find(x => x.id === id); if (!sp) return;
   const handgeld = sp.gehalt * 6;
   dialog('Spieler: ' + sp.name,
-    '<div class="flexZeile"><div>' + spielerSVG(sp, L.eigenerVerein(S), 74) + '</div><div>' +
+    '<div class="flexZeile"><div>' + spielerFigurSVG(sp, L.eigenerVerein(S), { breite: 96 }) + '</div><div>' +
     '<p><b>' + esc(sp.name) + '</b> · Position ' + sp.pos + ' · Alter ' + sp.alter + '</p>' +
     '<p class="klein">Aktuelle Stärke: ' + Math.round(sp.form) + ' % (Typ-Deckel: ' + sp.typ + ' %)<br>' +
     'Eignung: T ' + sp.tams.T + ' · A ' + sp.tams.A + ' · M ' + sp.tams.M + ' · S ' + sp.tams.S + '<br>' +
@@ -405,9 +504,28 @@ function trainingHTML() {
     '</div></div>';
 }
 function trainingsSzeneSVG(art) {
-  if (art === 'massage') return '<svg class="karikatur" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#bfe8d8"/><rect x="30" y="70" width="180" height="12" fill="#8a5a33"/><ellipse cx="90" cy="62" rx="26" ry="12" fill="#f6cf9f" stroke="#222" stroke-width="2"/><circle cx="170" cy="46" r="14" fill="#e5b98c" stroke="#222" stroke-width="2"/><path d="M156 34 Q170 22 184 34 L184 40 Q170 32 156 40Z" fill="#a8321e"/><text x="120" y="108" text-anchor="middle" font-size="11" font-family="Tahoma">Massage & Erholung – die Wade dankt</text></svg>';
-  if (art === 'technik') return '<svg class="karikatur" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#7ec8f7"/><rect y="86" width="240" height="34" fill="#3d9e46"/><circle cx="120" cy="70" r="10" fill="#fff" stroke="#222" stroke-width="2"/><ellipse cx="120" cy="38" rx="13" ry="15" fill="#f6cf9f" stroke="#222" stroke-width="2"/><rect x="106" y="50" width="28" height="24" rx="5" fill="#e33" stroke="#222" stroke-width="2"/><text x="120" y="110" text-anchor="middle" font-size="11" font-family="Tahoma">Technik & Schußtraining – der Ball gehorcht (fast)</text></svg>';
-  return '<svg class="karikatur" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#f7e3a1"/><rect y="88" width="240" height="32" fill="#c96f2e"/><path d="M20 88 H220" stroke="#fff" stroke-width="3" stroke-dasharray="10 8"/><ellipse cx="80" cy="52" rx="12" ry="14" fill="#e5b98c" stroke="#222" stroke-width="2"/><rect x="68" y="64" width="24" height="20" rx="5" fill="#33c" stroke="#222" stroke-width="2"/><ellipse cx="170" cy="52" rx="12" ry="14" fill="#f6cf9f" stroke="#222" stroke-width="2"/><rect x="158" y="64" width="24" height="20" rx="5" fill="#3a3" stroke="#222" stroke-width="2"/><text x="120" y="110" text-anchor="middle" font-size="11" font-family="Tahoma">Kondition – Runden, bis die Zunge hängt</text></svg>';
+  const v = L.eigenerVerein(S);
+  const nachForm = S.kader.slice().sort((a, b) => figurStaerke(a) - figurStaerke(b));
+  const schwaechster = nachForm[0], staerkster = nachForm[nachForm.length - 1], zweiter = nachForm[1] || nachForm[0];
+  const fake = (id, form, f1, f2) => ({ id, form, nr: 0, name: 'Personal' });
+  if (art === 'massage') {
+    return '<svg class="karikatur massageSzene" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#bfe8d8"/>' +
+      '<rect x="18" y="82" width="150" height="9" rx="3" fill="#8a5a33"/><rect x="26" y="91" width="8" height="14" fill="#6e4a2f"/><rect x="152" y="91" width="8" height="14" fill="#6e4a2f"/>' +
+      '<svg x="8" y="2" width="172" height="98" viewBox="0 0 100 168"><g transform="translate(50 88) rotate(-90) scale(0.52) translate(-50 -84)">' + spielerFigurSVG(schwaechster, v, { nurInnen: true, nummer: false }) + '</g></svg>' +
+      '<svg class="masseurinFigur" x="182" y="26" width="46" height="78" viewBox="0 0 100 168">' + spielerFigurSVG(fake(777, 74, '', ''), ['', '', '', '', '#f7a8c4', '#ffffff'], { nurInnen: true, nummer: false }) + '</svg>' +
+      '<text x="120" y="114" text-anchor="middle" font-size="11" font-family="Tahoma">Massage & Erholung – die Wade dankt (der Dickste liegt schon)</text></svg>';
+  }
+  if (art === 'technik') {
+    return '<svg class="karikatur" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#7ec8f7"/><rect y="86" width="240" height="34" fill="#3d9e46"/>' +
+      '<svg x="93" y="4" width="54" height="92" viewBox="0 0 100 168">' + spielerFigurSVG(staerkster, v, { nurInnen: true }) + '</svg>' +
+      '<g class="jonglierBall"><circle cx="120" cy="30" r="8" fill="#fff" stroke="#222" stroke-width="2"/><path d="M114 25 l4 4 M126 25 l-4 4 M120 22 v6" stroke="#222" stroke-width="1.4"/></g>' +
+      '<circle cx="146" cy="80" r="7" fill="#fff" stroke="#222" stroke-width="2"/>' +
+      '<text x="120" y="110" text-anchor="middle" font-size="11" font-family="Tahoma">Technik & Schußtraining – der Ball gehorcht (fast)</text></svg>';
+  }
+  return '<svg class="karikatur" viewBox="0 0 240 120" width="100%"><rect width="240" height="120" fill="#f7e3a1"/><rect y="88" width="240" height="32" fill="#c96f2e"/><path d="M20 88 H220" stroke="#fff" stroke-width="3" stroke-dasharray="10 8"/>' +
+    '<svg class="laeuferFigur" x="34" y="14" width="50" height="84" viewBox="0 0 100 168">' + spielerFigurSVG(schwaechster, v, { nurInnen: true }) + '</svg>' +
+    '<svg class="laeuferFigur" x="140" y="10" width="54" height="90" viewBox="0 0 100 168">' + spielerFigurSVG(zweiter, v, { nurInnen: true }) + '</svg>' +
+    '<text x="120" y="110" text-anchor="middle" font-size="11" font-family="Tahoma">Kondition – Runden, bis die Zunge hängt</text></svg>';
 }
 function trainingEvents() {
   inhalt().querySelectorAll('[data-training]').forEach(inp => inp.addEventListener('input', () => {
@@ -440,17 +558,40 @@ function statistikHTML() {
 }
 function fotoHTML() {
   const v = L.eigenerVerein(S);
+  const aktive = S.kader.filter(sp => sp.aktiv).slice().sort((a, b) => a.nr - b.nr);
+  const bank = S.kader.filter(sp => !sp.aktiv).slice().sort((a, b) => a.nr - b.nr);
   let figuren = '';
-  const sortiert = S.kader.slice().sort((a, b) => a.nr - b.nr);
-  sortiert.forEach((sp, i) => {
-    const x = 22 + (i % 9) * 27, y = i < 9 ? 6 : 44;
-    figuren += '<g transform="translate(' + x + ',' + y + ')"><rect x="-9" y="24" width="18" height="20" rx="4" fill="' + v[4] + '" stroke="#222" stroke-width="1.4"/>' +
-      '<ellipse cx="0" cy="15" rx="8.5" ry="10.5" fill="' + ['#f6cf9f', '#e5b98c', '#c98d5f', '#8a5a33'][sp.id % 4] + '" stroke="#222" stroke-width="1.4"/>' +
-      '<path d="M-8 11 Q0 2 8 11 Q3 6 0 7 Q-4 6 -8 11Z" fill="' + ['#191919', '#6e4a2f', '#e8c832', '#a8321e'][sp.id % 4] + '"/></g>';
+  // Bank: klein, hinten auf der Tribünen-Kante stehend
+  bank.slice(0, 7).forEach((sp, i) => {
+    figuren += '<g transform="translate(' + (26 + i * 48) + ',8) scale(0.34)" opacity="0.92">' + spielerFigurSVG(sp, v, { nurInnen: true, nummer: false }) + '</g>';
   });
-  return '<div class="w95feld" style="text-align:center;background:#fdfdf5"><svg class="karikatur" viewBox="0 0 270 104" width="100%" role="img" aria-label="Mannschaftsfoto"><rect width="270" height="104" fill="#7ec8f7"/><rect y="76" width="270" height="28" fill="#3d9e46"/>' + figuren + '</svg>' +
+  // Hintere Reihe: stehend (erste 6 der Startelf)
+  aktive.slice(0, 6).forEach((sp, i) => {
+    figuren += '<g transform="translate(' + (14 + i * 59) + ',38) scale(0.60)">' + spielerFigurSVG(sp, v, { nurInnen: true }) + '</g>';
+  });
+  // Vordere Reihe: hockend (restliche 5 der Startelf)
+  aktive.slice(6, 11).forEach((sp, i) => {
+    figuren += '<g transform="translate(' + (38 + i * 62) + ',112) scale(0.56)">' + spielerFigurSVG(sp, v, { nurInnen: true, hockend: true }) + '</g>';
+  });
+  return '<div class="w95feld" style="text-align:center;background:#fdfdf5">' +
+    '<div id="fotoSzene"><svg class="karikatur" viewBox="0 0 380 218" width="100%" role="img" aria-label="Mannschaftsfoto">' +
+    '<rect width="380" height="218" fill="#7ec8f7"/>' +
+    '<rect y="34" width="380" height="34" fill="#8a8f98"/><rect y="34" width="380" height="5" fill="#6d7278"/>' +
+    '<circle cx="20" cy="51" r="2.2" fill="#5b6066"/><circle cx="52" cy="55" r="2.2" fill="#5b6066"/><circle cx="96" cy="50" r="2.2" fill="#5b6066"/><circle cx="150" cy="54" r="2.2" fill="#5b6066"/><circle cx="205" cy="50" r="2.2" fill="#5b6066"/><circle cx="262" cy="55" r="2.2" fill="#5b6066"/><circle cx="318" cy="51" r="2.2" fill="#5b6066"/><circle cx="356" cy="54" r="2.2" fill="#5b6066"/>' +
+    '<rect y="140" width="380" height="78" fill="#3d9e46"/><rect y="140" width="380" height="5" fill="#2f7d37"/>' +
+    figuren + '</svg><div id="fotoBlitz"></div></div>' +
     '<div class="schwarzLeiste">' + esc(v[0]) + ' · SAISON ' + L.saisonName(S) + ' · MANAGER: ' + esc(S.managerName.toUpperCase()) + '</div>' +
-    '<p class="klein" style="margin-top:6px">Hinten links steht einer, der eigentlich schon duschen wollte. Er lächelt trotzdem.</p></div>';
+    '<p class="klein" style="margin-top:6px">Startelf in zwei Reihen – hinten stehend, vorne hockend, die Bank schaut von hinten zu. Man sieht genau, wer fit ist und wer zu oft an der Essbude war.</p>' +
+    '<button class="w95knopf gross" id="fotoKnopf" style="margin-top:6px">📸 Foto machen</button></div>';
+}
+function fotoEvents() {
+  const k = $('#fotoKnopf'); if (!k) return;
+  k.addEventListener('click', () => {
+    const blitz = $('#fotoBlitz');
+    if (blitz && config.animationen) { blitz.classList.remove('blitzAn'); void blitz.offsetWidth; blitz.classList.add('blitzAn'); }
+    ton(1500, 70);
+    toast('📸 Foto im Kasten! Die Dicken verstecken sich vergeblich in der hinteren Reihe.');
+  });
 }
 
 /* ---------- Spieltag ---------- */
@@ -520,7 +661,7 @@ function renderSpiel() {
     '<div id="anzeigetafel"><div>' + info.titel + '</div><div class="gross">' + esc(info.heimName) + ' 0 : 0 ' + esc(info.gastName) + '</div>' +
     '<div class="klein">Gastgeber links – Seitenwechsel gibt es nicht, „um Verwirrung zu vermeiden“.</div></div>' +
     '<div class="bandenZeile">' + (banden.length ? banden.map(b => '<div class="bande">' + esc(b) + '</div>').join('') : '<div class="bande" style="background:#777">HIER KÖNNTE IHRE WERBUNG STEHEN</div>') + '</div>' +
-    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
+    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="feldFiguren">' + vorschauFigurenHTML(info) + '</div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
     '<div class="flexZeile" style="margin-top:10px">' +
       '<div class="w95feld waechst"><b>🧑‍⚖️ Schiedsrichter</b><br><span id="schiriInfo">Wird beim Anpfiff vorgestellt – seine Einstellung zählt: Strenge Schiris bestrafen die brutale Spielweise.</span><br>' +
       '<span class="klein">Gegner: <b>' + esc(info.gegnerName) + '</b> (Trainer: ' + esc(info.gegnerTrainer) + ') · Deine Spielweise: <b>' + S.spielweise + '</b></span></div>' +
@@ -536,6 +677,67 @@ function renderSpiel() {
   $('#anpfiff').addEventListener('click', () => matchStarten(info));
   statusLinks('Spieltag: ' + info.heimName + ' gegen ' + info.gastName + '.');
 }
+/* Feld-Figuren am Spieltag: Startelf & Gegner als kleine Comic-Figuren,
+   die dem Ball hinterherlaufen. Positionen in % des Spielfelds. */
+const FORMATION = [[6, 50], [20, 15], [20, 38], [20, 62], [20, 85], [38, 12], [38, 37], [38, 63], [38, 88], [56, 38], [56, 62]];
+function gegnerFarben(info) {
+  return (info.gegner && info.gegner.ligaIdx != null) ? LIGA_VEREINE[info.gegner.ligaIdx] : ['', '', '', '', '#7a1f1f', '#f0e0c0'];
+}
+function feldFigurenBauen(info) {
+  const userVerein = L.eigenerVerein(S);
+  const gVerein = gegnerFarben(info);
+  const aktive = S.kader.filter(sp => sp.aktiv);
+  const bauen = (liste, verein, seite, staerken) => liste.map((sp, i) => {
+    const spot = FORMATION[i % FORMATION.length];
+    const x = seite === 'heim' ? spot[0] : 100 - spot[0];
+    return { key: seite + i, sp, verein, staerke: staerken[i], seite, x, y: spot[1], bx: x, by: spot[1] };
+  });
+  const userSeite = info.userHeim ? 'heim' : 'gast';
+  const gegnerSeite = info.userHeim ? 'gast' : 'heim';
+  const userFiguren = bauen(aktive, userVerein, userSeite, aktive.map(sp => figurStaerke(sp)));
+  const gegnerListe = [], gegnerStaerken = [];
+  for (let i = 0; i < 11; i++) { const st = Math.round(42 + Math.random() * 46); gegnerStaerken.push(st); gegnerListe.push({ id: 1000 + i, form: st, nr: i + 1, name: 'Gegner ' + (i + 1) }); }
+  return userFiguren.concat(bauen(gegnerListe, gVerein, gegnerSeite, gegnerStaerken));
+}
+function feldFigurDiv(f) {
+  return '<div class="feldFigur" data-figur="' + f.key + '" style="left:' + Math.round(f.x) + '%;top:' + Math.round(f.y) + '%">' +
+    spielerFigurSVG(f.sp, f.verein, { breite: 30, staerke: f.staerke, nummer: false, klasse: config.animationen ? 'laeufer' : '' }) + '</div>';
+}
+function vorschauFigurenHTML(info) {
+  return feldFigurenBauen(info).map(feldFigurDiv).join('');
+}
+function figurenBewegen() {
+  if (!match || !match.figuren || !config.animationen) return;
+  const ball = match.ballPos || { x: 48, y: 44 };
+  ['heim', 'gast'].forEach(seite => {
+    let naechste = null, minD = 1e9;
+    match.figuren.filter(f => f.seite === seite).forEach(f => { const d = Math.hypot(f.x - ball.x, f.y - ball.y); if (d < minD) { minD = d; naechste = f; } });
+    match.figuren.filter(f => f.seite === seite).forEach(f => {
+      const chase = f === naechste ? 0.5 : 0.13;
+      const tx = f.bx + (ball.x - f.bx) * chase + (Math.random() * 3 - 1.5);
+      const ty = f.by + (ball.y - f.by) * chase + (Math.random() * 3 - 1.5);
+      f.x = Math.max(3, Math.min(97, f.x + (tx - f.x) * 0.65));
+      f.y = Math.max(5, Math.min(93, f.y + (ty - f.y) * 0.65));
+      const el = document.querySelector('#feldFiguren [data-figur="' + f.key + '"]');
+      if (el) { el.style.left = f.x + '%'; el.style.top = f.y + '%'; }
+    });
+  });
+}
+function torFeier(vorher) {
+  if (!match || !match.figuren) return;
+  const seite = match.ctx.toreH > vorher.h ? 'heim' : 'gast';
+  const andere = seite === 'heim' ? 'gast' : 'heim';
+  let torschuetze = null, minD = 1e9;
+  match.figuren.filter(f => f.seite === seite).forEach(f => { const d = Math.hypot(f.x - 48, f.y - 44); if (d < minD) { minD = d; torschuetze = f; } });
+  match.figuren.forEach(f => {
+    const el = document.querySelector('#feldFiguren [data-figur="' + f.key + '"]');
+    if (!el) return;
+    el.classList.toggle('jubel', f.seite === seite);
+    el.classList.toggle('geknickt', f.seite === andere);
+    el.classList.toggle('torschuetze', f === torschuetze);
+  });
+  setTimeout(() => { document.querySelectorAll('#feldFiguren .feldFigur').forEach(el => el.classList.remove('jubel', 'geknickt', 'torschuetze')); }, 1800);
+}
 function matchStarten(info) {
   const aktiveNamen = S.kader.filter(sp => sp.aktiv).map(sp => sp.name.split(' ').pop());
   const gegnerNamen = [];
@@ -547,7 +749,7 @@ function matchStarten(info) {
     userHeim: info.userHeim, userSpielweise: S.spielweise
   };
   const ctx = L.matchErstellen(S, info.gegner, info.art === 'pokal', info.userHeim);
-  match = { ctx, namen, info, folgen: { verletzte: 0, rote: 0 }, laeuft: false, gewaehltAktiv: null };
+  match = { ctx, namen, info, folgen: { verletzte: 0, rote: 0 }, laeuft: false, gewaehltAktiv: null, figuren: feldFigurenBauen(info), ballPos: { x: 48, y: 44 } };
   renderSpielLive();
   toast('Anpfiff! Schiri: ' + ctx.schiri.name + ' (' + ctx.schiri.einstellung + ')');
   matchWeiter();
@@ -556,7 +758,7 @@ function renderSpielLive() {
   const { ctx, info } = match;
   inhalt().innerHTML =
     '<div id="anzeigetafel"><div>' + info.titel + ' · ' + ctx.minute + '. Minute</div><div class="gross">' + esc(info.heimName) + ' ' + ctx.toreH + ' : ' + ctx.toreA + ' ' + esc(info.gastName) + '</div></div>' +
-    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
+    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="feldFiguren">' + (match.figuren ? match.figuren.map(feldFigurDiv).join('') : '') + '</div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
     '<div class="flexZeile" style="margin-top:8px;align-items:center">' +
       '<button class="w95knopf" id="matchPause">' + (match.laeuft ? '⏸ Pause' : '▶ Weiter') + '</button>' +
       '<button class="w95knopf" id="matchWechsel">🔄 Wechsel (noch ' + ctx.wechselUebrig + ')</button>' +
@@ -596,8 +798,10 @@ function matchSchritt() {
     if (e.art === 'rotUser') match.folgen.rote++;
   });
   const ball = $('#ball');
-  if (ball) { ball.style.left = (4 + Math.random() * 90) + '%'; ball.style.top = (6 + Math.random() * 82) + '%'; }
-  if (match.ctx.toreH !== vorher.h || match.ctx.toreA !== vorher.a) { ton(660, 220); if (ball) { ball.style.left = '48%'; ball.style.top = '44%'; } }
+  match.ballPos = { x: 4 + Math.random() * 90, y: 6 + Math.random() * 82 };
+  if (ball) { ball.style.left = match.ballPos.x + '%'; ball.style.top = match.ballPos.y + '%'; }
+  figurenBewegen();
+  if (match.ctx.toreH !== vorher.h || match.ctx.toreA !== vorher.a) { ton(660, 220); match.ballPos = { x: 48, y: 44 }; if (ball) { ball.style.left = '48%'; ball.style.top = '44%'; } torFeier(vorher); }
   const kopf = $('#anzeigetafel .gross');
   if (kopf) kopf.textContent = match.info.heimName + ' ' + match.ctx.toreH + ' : ' + match.ctx.toreA + ' ' + match.info.gastName;
   const kopf2 = $('#anzeigetafel div');
@@ -613,9 +817,16 @@ function matchSchritt() {
   }
 }
 function halbzeitDialog() {
-  const show = S.cheerStufe > 0
+  let tanz = '';
+  if (S.cheerStufe > 0) {
+    const farben = ['', '', '', '', '#ff5fa2', '#ffffff'];
+    tanz = [0, 1, 2].map(i => spielerFigurSVG({ id: 880 + i, form: 68 + i * 9, nr: 0, name: 'Cheerleaderin' }, farben, { breite: 42, nummer: false, klasse: 'taenzerin', staerke: 68 + i * 9 })).join('');
+  } else {
+    tanz = S.kader.filter(sp => !sp.aktiv).slice(0, 3).map(sp => spielerFigurSVG(sp, L.eigenerVerein(S), { breite: 42, klasse: 'taenzerin taenzerinLahm' })).join('');
+  }
+  const show = '<div class="tanzReihe">' + tanz + '</div>' + (S.cheerStufe > 0
     ? '<p>🎉 <b>Halbzeit-Show!</b> Deine Cheerleader-Truppe (Stufe ' + S.cheerStufe + ') tanzt, die Fans klatschen im Takt.</p>'
-    : '<p>🎉 <b>Halbzeit-Show!</b> Keine Cheerleader da – also tanzen die Ersatzspieler. Die Fans klatschen aus Mitleid.</p>';
+    : '<p>🎉 <b>Halbzeit-Show!</b> Keine Cheerleader da – also tanzen die Ersatzspieler. Die Fans klatschen aus Mitleid.</p>');
   dialog('Halbzeit: ' + match.ctx.toreH + ' : ' + match.ctx.toreA,
     show + '<p class="klein">Jetzt ist Zeit für Wechsel (noch ' + match.ctx.wechselUebrig + ') und eine neue Spielweise – Knöpfe unter dem Spielfeld.</p>',
     [{ text: '▶ 2. Halbzeit', fn: () => { matchWeiter(); renderSpielLive(); } }]);
@@ -703,7 +914,7 @@ function renderVertraege() {
       (!besucht
         ? '<div class="w95feld" style="margin-top:8px"><p>Der Transfermarkt ist ein dunkler Flur voller Agenten. Ein Besuch kostet einen deiner 3 Besuche.</p><button class="w95knopf gruen" id="marktBesuch" style="margin-top:6px">🚪 Transfermarkt besuchen</button></div>'
         : '<div class="kartenRaster" style="margin-top:8px">' +
-          (S.markt.length ? S.markt.map((m, i) => '<div class="angebotKarte">' + spielerSVG(m, L.eigenerVerein(S), 44) +
+          (S.markt.length ? S.markt.map((m, i) => '<div class="angebotKarte">' + spielerFigurSVG(m, L.eigenerVerein(S), { breite: 58, staerke: m.form }) +
             '<div class="angebotName">' + esc(m.name) + '</div><div class="klein">' + m.pos + ' · Alter ' + m.alter + '</div>' +
             '<div>' + (S.schwierigkeit === 'leicht' ? 'Stärke: ' + Math.round(m.form) + ' %' : '<span class="klein">Stärke verborgen (nur auf „gut“ sichtbar)</span>') + '</div>' +
             '<div class="klein">Ablöse: ' + dmF(m.abloese) + ' DM · Handgeld: ' + dmF(m.gehalt * 4) + ' DM · Gehalt: ' + dmF(m.gehalt) + ' DM/Spieltag</div>' +
@@ -711,8 +922,8 @@ function renderVertraege() {
           '</div>' + (S.kader.length >= 18 ? '<p class="klein" style="margin-top:6px">⚠️ Dein Kader ist voll (18 Spieler) – erst jemanden abgeben, dann kaufen.</p>' : '')) ;
   } else {
     haupt = '<h3 class="titel">Spieler abgeben</h3><p class="klein">Diese Vereine haben konkrete Angebote für deine Spieler abgegeben (Aktionen-Limit: ' + S.transfer.aktionen + ' / 2 genutzt):</p>' +
-      (S.verkaufsAngebote.length ? '<table class="tabelle gruen" style="margin-top:8px"><tr><th>Spieler</th><th>Pos</th><th>Alter</th><th>%</th><th>Käufer</th><th>Ablöse</th><th></th></tr>' +
-      S.verkaufsAngebote.map((a, i) => { const sp = S.kader.find(x => x.id === a.spielerId); if (!sp) return ''; return '<tr><td>' + esc(sp.name) + '</td><td>' + sp.pos + '</td><td>' + sp.alter + '</td><td>' + Math.round(sp.form) + '</td><td>' + esc(a.kaeufer) + '</td><td>' + dmF(a.betrag) + ' DM</td><td><button class="w95knopf" data-verkaufen="' + i + '">Verkaufen</button></td></tr>'; }).join('') + '</table>'
+      (S.verkaufsAngebote.length ? '<table class="tabelle gruen" style="margin-top:8px"><tr><th></th><th>Spieler</th><th>Pos</th><th>Alter</th><th>%</th><th>Käufer</th><th>Ablöse</th><th></th></tr>' +
+      S.verkaufsAngebote.map((a, i) => { const sp = S.kader.find(x => x.id === a.spielerId); if (!sp) return ''; return '<tr><td>' + spielerFigurSVG(sp, L.eigenerVerein(S), { breite: 24, nummer: false }) + '</td><td>' + esc(sp.name) + '</td><td>' + sp.pos + '</td><td>' + sp.alter + '</td><td>' + Math.round(sp.form) + '</td><td>' + esc(a.kaeufer) + '</td><td>' + dmF(a.betrag) + ' DM</td><td><button class="w95knopf" data-verkaufen="' + i + '">Verkaufen</button></td></tr>'; }).join('') + '</table>'
       : '<p style="margin-top:8px">Gerade will niemand deine Spieler. Nach dem nächsten Spieltag kommen neue Angebote.</p>');
   }
   inhalt().innerHTML =
@@ -942,11 +1153,13 @@ function renderConfig() {
     '<div class="w95feld"><b>Ball-Tempo (Spieltag-Animation)</b>' +
     ['langsam', 'mittel', 'schnell'].map(t => '<label style="display:block;margin-top:5px"><input type="radio" name="tempo" value="' + t + '" ' + (config.ballTempo === t ? 'checked' : '') + '> ' + t + '</label>').join('') + '</div>' +
     '<div class="w95feld" style="margin-top:8px"><b>Ton</b><label style="display:block;margin-top:5px"><input type="checkbox" id="cfgTon" ' + (config.ton ? 'checked' : '') + '> Tor-Signalton an</label></div>' +
+    '<div class="w95feld" style="margin-top:8px"><b>Animationen</b><label style="display:block;margin-top:5px"><input type="checkbox" id="cfgAnimationen" ' + (config.animationen ? 'checked' : '') + '> Bewegte Spieler-Figuren (Atmen, Blinzeln, Lauf-Animationen am Spieltag, Halbzeit-Tanz)</label><p class="klein">Aus = ruhigeres Bild und weniger Akku-Verbrauch. Die Figuren selbst bleiben.</p></div>' +
     '<div class="w95feld" style="margin-top:8px"><b>Schwierigkeit (fest ab Start):</b> ' + S.schwierigkeit + '<br><span class="klein">„gut“ = starke, frische Mannschaft & Form-Anzeige im Transfermarkt · „mittel“ = normal · „schlecht“ = untertrainiert, überteuert, Form verborgen.</span></div>' +
     '<div class="w95feld" style="margin-top:8px"><b>Speicherstand</b><br><button class="w95knopf" id="cfgExport">⬇ Export (JSON)</button> <button class="w95knopf" id="cfgImport">⬆ Import</button> <input type="file" id="cfgImportDatei" accept="application/json" style="display:none">' +
     '<p class="klein" style="margin-top:5px">Version ' + VERSION + ' · Daten liegen nur lokal auf diesem Gerät.</p></div>';
-  inhalt().querySelectorAll('input[name="tempo"]').forEach(r => r.addEventListener('change', () => { config.ballTempo = r.value; toast('Ball-Tempo: ' + r.value); }));
-  $('#cfgTon').addEventListener('change', e => { config.ton = e.target.checked; });
+  inhalt().querySelectorAll('input[name="tempo"]').forEach(r => r.addEventListener('change', () => { config.ballTempo = r.value; configSpeichern(); toast('Ball-Tempo: ' + r.value); }));
+  $('#cfgTon').addEventListener('change', e => { config.ton = e.target.checked; configSpeichern(); });
+  $('#cfgAnimationen').addEventListener('change', e => { config.animationen = e.target.checked; configSpeichern(); toast(config.animationen ? 'Animationen an – die Jungs wippen wieder.' : 'Animationen aus – alle stehen still.'); });
   $('#cfgExport').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -1027,4 +1240,5 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ---------- Start der App ---------- */
+configSpeichern();
 renderStart();

@@ -91,6 +91,55 @@ function effektiv(state, sp) {
   return Math.max(5, sp.form - altersMalus) * (0.6 + 0.4 * (sp.tams[sp.pos] / 100));
 }
 
+/* ---------- Spieler-Figuren (prozedurale Comic-Zeichnung, v1.1) ----------
+   figurParameter bildet die SICHTBARE Stärke (%) auf Körper-Parameter ab:
+   schwach = dick, ungepflegt, hängend · stark = athletisch, gepflegt, aufrecht.
+   Alle Form-Parameter sind monoton in der Stärke, damit Form-Änderungen
+   (Training, Verletzung) an der Figur ablesbar sind. Die individuellen
+   Merkmale (Haut, Haar) kommen aus einer stabilen Zufalls-Seed (Spieler-ID),
+   damit jeder Spieler bei jedem Anzeigen gleich aussieht. */
+function _mulberry32(seed) {
+  let a = (seed >>> 0) || 1;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function figurParameter(staerke, seed) {
+  const s = Math.max(0, Math.min(100, Number(staerke) || 0));
+  // t = Athletik-Faktor: 0 bei ≤35 %, 1 bei ≥95 %, dazwischen linear
+  const t = Math.max(0, Math.min(1, (s - 35) / 60));
+  const f = 1 - t; // Fett-/Schlapp-Faktor
+  const lerp = (a, b) => a + (b - a) * t;
+  const rnd = _mulberry32((Math.abs(Math.round(seed || 0)) * 2654435761) >>> 0);
+  return {
+    staerke: s, t,
+    schulterHalb: lerp(19, 30),        // schmale hängende → breite Schultern
+    schulterY: lerp(61, 50),           // tief (hängend) → hoch (aufrecht)
+    bauchHalb: lerp(37, 18),           // dicker Bauch → flach
+    tailleHalb: lerp(31, 17),          // breit → schmale Taille
+    kopfRx: lerp(21, 16.5),            // rundes Vollmond-Gesicht → markant
+    kopfRy: lerp(21, 19.5),
+    doppelkinn: Math.max(0, (0.55 - t) / 0.55),   // Sichtbarkeit 0..1
+    stoppeln: Math.max(0, (0.45 - t) / 0.45),     // Stoppelbart-Sichtbarkeit
+    schweiss: t < 0.35 ? 1 : 0,
+    augenOffen: lerp(0.3, 1),          // müde Schlitze → strahlende Augen
+    augenVersatz: f * 2.2,             // schiefer Blick bei Schwäche
+    mundArt: t < 0.33 ? 'zahnluecke' : (t < 0.68 ? 'neutral' : 'laecheln'),
+    brauenHoch: lerp(-2.5, 1.5),       // hängende → wache Augenbrauen
+    armDicke: lerp(6.5, 12),           // dünne Ärmchen → definierte Arme
+    bizeps: t,                         // Muskel-Wölbung 0..1
+    beinHalb: lerp(8.5, 7),            // kurze dicke → lange definierte Beine
+    waden: t,                          // Waden-Wölbung 0..1
+    neigung: f * 4,                    // Vorwärts-Neigung (Grad) bei Schwäche
+    haut: Math.floor(rnd() * 4),
+    haarFarbe: Math.floor(rnd() * 5),
+    haarStil: Math.floor(rnd() * 5)    // 0 voll, 1 kurz, 2 Glatze, 3 wirr, 4 Scheitel
+  };
+}
+
 /* ---------- Spielstand ---------- */
 function neuerSpielstand(managerName, managerTyp, vereinIdx, schwierigkeit, seed) {
   const state = {
@@ -923,7 +972,7 @@ const API = {
     rngAus, rz, ri, wahl, poisson, dm, clamp,
     neuerSpielstand, saisonName, eigenerVerein, bilanz, memo,
     spielplanErstellen, tabelleBerechnen, eigenerPlatz,
-    kiStaerke, aufstellungsStaerke, gesamtZustand, effektiv, standardAufstellung,
+    kiStaerke, aufstellungsStaerke, gesamtZustand, effektiv, standardAufstellung, figurParameter,
     pokalNeuStarten, pokalRundeAuslosen, naechstePokalRunde, pokalTeamStaerke,
     erwarteteTore, simuliereKISpiel, kiPower, matchErstellen, matchMinute, pokalEntscheidung,
     stadionKapazitaet, produzieren, verkaufNachHeimspiel, ticketEinnahmen, saisonkartenVerkauf,

@@ -109,6 +109,44 @@ input[type=range] { width: 100%; min-height: 30px; }
 #dialogBox .dialogInhalt { padding: 12px; }
 #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #ffffcc; border: 2px solid #404040; padding: 9px 16px; z-index: 60; font-weight: bold; box-shadow: 3px 3px 0 rgba(0,0,0,.3); max-width: 92vw; text-align: center; }
 .meterRot { background: #d33; } .meterGelb { background: #e8b400; } .meterGruen { background: #2a2; }
+
+/* ---------- Spieler-Figuren & Animationen (v1.1) ---------- */
+svg.spielerFigur { display: inline-block; vertical-align: bottom; transform-origin: 50% 100%; animation: figurAtmen 3.4s ease-in-out infinite; }
+svg.spielerFigur .augen { transform-box: fill-box; transform-origin: center; animation: figurBlinzeln 4.8s infinite; }
+svg.spielerFigur.laeufer { animation: laufWippen .34s ease-in-out infinite alternate; }
+svg.spielerFigur.laeufer .bein { transform-box: fill-box; transform-origin: 50% 4%; animation: laufBein .34s ease-in-out infinite alternate; }
+svg.spielerFigur.laeufer .beinR { animation-delay: -.17s; }
+svg.spielerFigur.taenzerin { animation: figurTanzen .45s ease-in-out infinite alternate; }
+svg.spielerFigur.taenzerinLahm { animation-duration: 1.15s; }
+@keyframes figurAtmen { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.013); } }
+@keyframes figurBlinzeln { 0%, 91%, 100% { transform: scaleY(1); } 94.5% { transform: scaleY(0.08); } }
+@keyframes laufBein { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
+@keyframes laufWippen { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes figurTanzen { from { transform: rotate(-4.5deg) translateY(0); } to { transform: rotate(4.5deg) translateY(-4px); } }
+.tanzReihe { display: flex; justify-content: center; gap: 8px; margin: 4px 0 8px; }
+/* Spieltag-Figuren auf dem Feld */
+#feldFiguren { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.feldFigur { position: absolute; width: 30px; margin-left: -15px; margin-top: -47px; transition: left .3s linear, top .3s linear; }
+.feldFigur svg { width: 100%; height: auto; }
+.feldFigur.jubel svg { animation: torHuepfen .4s ease-in-out 4; }
+.feldFigur.torschuetze svg { filter: drop-shadow(0 0 6px #ffd700); }
+.feldFigur.geknickt svg { filter: brightness(.75); transform: scaleY(.92); transform-origin: 50% 100%; }
+@keyframes torHuepfen { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+/* Mannschaftsfoto-Blitz */
+#fotoSzene { position: relative; }
+#fotoBlitz { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+#fotoBlitz.blitzAn { animation: fotoBlitz .55s ease-out; }
+@keyframes fotoBlitz { 0% { opacity: 0; } 12% { opacity: .95; } 100% { opacity: 0; } }
+/* Trainings-Szenen */
+.jonglierBall { transform-box: fill-box; transform-origin: center; animation: jonglieren .62s cubic-bezier(.36, 0, .64, 1) infinite alternate; }
+@keyframes jonglieren { from { transform: translateY(0); } to { transform: translateY(-24px); } }
+svg.laeuferFigur { animation: laufWippen .34s ease-in-out infinite alternate; }
+svg.laeuferFigur .bein { transform-box: fill-box; transform-origin: 50% 4%; animation: laufBein .34s ease-in-out infinite alternate; }
+svg.laeuferFigur .beinR { animation-delay: -.17s; }
+.massageSzene .masseurinFigur .armR { transform-box: fill-box; transform-origin: 25% 12%; animation: armKneten .8s ease-in-out infinite alternate; }
+@keyframes armKneten { from { transform: rotate(-13deg); } to { transform: rotate(15deg); } }
+/* Animationen aus (Config) – alles steht still */
+body.ohneAnim *, body.ohneAnim *::before, body.ohneAnim *::after { animation: none !important; transition: none !important; }
 .konfetti { font-size: 22px; text-align: center; }
 svg.karikatur { max-width: 100%; height: auto; }
 

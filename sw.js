@@ -1,5 +1,5 @@
 /* Chantis Boong-Manager – Service Worker (Version mit VERSION in app.js abgleichen!) */
-const CACHE = 'chantis-boong-manager-v1.0';
+const CACHE = 'chantis-boong-manager-v1.1';
 const DATEIEN = [
   './',
   './index.html',
