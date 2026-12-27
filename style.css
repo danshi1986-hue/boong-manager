@@ -1,0 +1,122 @@
+/* Chantis Boong-Manager – Windows-95-Retro-Stil */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --grau: #c0c0c0; --grauHell: #dfdfdf; --grauDunkel: #808080;
+  --winBlau: #000080; --winBlau2: #1084d0; --gruenListe: #00782e;
+  --schrift: "Segoe UI", Tahoma, Verdana, sans-serif;
+}
+html, body { height: 100%; }
+body { font-family: var(--schrift); background: #008080; font-size: 14px; color: #000; }
+#desktop { min-height: 100%; display: flex; align-items: flex-start; justify-content: center; padding: 8px; }
+#fenster { background: var(--grau); width: 100%; max-width: 1060px; border: 2px solid; border-color: #dfdfdf #404040 #404040 #dfdfdf; box-shadow: 4px 4px 0 rgba(0,0,0,.35); display: flex; flex-direction: column; min-height: calc(100vh - 16px); }
+#titelLeiste { background: linear-gradient(90deg, var(--winBlau), var(--winBlau2)); color: #fff; font-weight: bold; padding: 4px 6px; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+#titelText { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titelKnopf { background: var(--grau); color: #000; width: 18px; height: 16px; line-height: 14px; text-align: center; font-size: 11px; border: 1px solid; border-color: #fff #404040 #404040 #fff; }
+#hauptbereich { display: flex; flex: 1; min-height: 0; }
+#inhalt { flex: 1; min-width: 0; padding: 8px; overflow-y: auto; max-height: calc(100vh - 90px); }
+#aktionsLeiste { width: 118px; flex: 0 0 118px; display: flex; flex-direction: column; gap: 5px; padding: 6px; background: var(--grau); border-left: 2px solid; border-color: #808080 #dfdfdf; }
+button.aktion { font-family: var(--schrift); font-weight: bold; font-size: 14px; color: var(--farbe, #000); background: var(--grau); border: 2px solid; border-color: #fff #404040 #404040 #fff; padding: 10px 2px; cursor: pointer; min-height: 48px; }
+button.aktion:active, button.aktion.aktiv { border-color: #404040 #fff #fff #404040; background: #b5b5b5; }
+button.aktion:disabled { color: #777; cursor: default; }
+button.aktion.klein { min-height: 38px; font-size: 16px; flex: 1; }
+.aktionsZeile { display: flex; gap: 5px; }
+#statusLeiste { border-top: 2px solid; border-color: #808080 #dfdfdf; padding: 3px 8px; display: flex; justify-content: space-between; font-size: 12px; background: var(--grau); }
+#updateBanner { background: #ffffcc; border-bottom: 2px solid #808080; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.versteckt { display: none !important; }
+
+/* Win95-Bausteine */
+.w95knopf { font-family: var(--schrift); font-size: 13px; background: var(--grau); border: 2px solid; border-color: #fff #404040 #404040 #fff; padding: 5px 14px; cursor: pointer; min-height: 34px; }
+.w95knopf:active { border-color: #404040 #fff #fff #404040; }
+.w95knopf:disabled { color: #777; cursor: default; }
+.w95knopf.gross { font-size: 16px; font-weight: bold; padding: 10px 22px; min-height: 48px; }
+.w95knopf.gruen { color: #007800; font-weight: bold; }
+.w95knopf.rot { color: #b00000; font-weight: bold; }
+.w95feld { background: #fff; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; padding: 6px; }
+.w95vertieft { background: var(--grau); border: 2px solid; border-color: #808080 #fff #fff #808080; padding: 8px; }
+.w95fenster { background: var(--grau); border: 2px solid; border-color: #dfdfdf #404040 #404040 #dfdfdf; box-shadow: 4px 4px 0 rgba(0,0,0,.4); }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: 0; position: relative; z-index: 1; }
+.tabs button { font-family: var(--schrift); font-size: 13px; background: var(--grau); border: 2px solid; border-color: #fff #404040 transparent #fff; border-bottom: none; border-radius: 4px 4px 0 0; padding: 5px 12px; cursor: pointer; min-height: 34px; }
+.tabs button.aktiv { font-weight: bold; background: var(--grauHell); padding-bottom: 7px; }
+.tabInhalt { border: 2px solid; border-color: #fff #404040 #404040 #fff; background: var(--grau); padding: 10px; margin-top: -2px; }
+h2.titel { font-size: 19px; margin-bottom: 6px; }
+h3.titel { font-size: 15px; margin: 10px 0 5px; }
+.klein { font-size: 12px; }
+.mutig { font-weight: bold; }
+table.tabelle { border-collapse: collapse; width: 100%; background: #fff; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; }
+table.tabelle th { background: var(--winBlau); color: #fff; padding: 4px 6px; text-align: left; font-size: 12px; }
+table.tabelle td { padding: 3px 6px; border-bottom: 1px solid #ddd; font-size: 13px; }
+table.tabelle tr.eigen { background: #ffd7d7; font-weight: bold; }
+table.tabelle tr.platz1 { background: #fff3b0; }
+table.gruen { background: #e8f5e9; }
+table.gruen th { background: var(--gruenListe); }
+input[type=text], input[type=number], select { font-family: var(--schrift); font-size: 14px; padding: 5px; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; background: #fff; min-height: 34px; }
+input[type=range] { width: 100%; min-height: 30px; }
+.balkenAussen { background: #fff; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; height: 20px; position: relative; }
+.balkenInnen { height: 100%; transition: width .3s; }
+.balkenText { position: absolute; inset: 0; text-align: center; font-size: 12px; font-weight: bold; line-height: 17px; }
+.kartenRaster { display: flex; flex-direction: column; gap: 6px; }
+.kartenReihe { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.spielerKarte { width: 86px; background: #fff8dc; border: 2px solid; border-color: #fff #404040 #404040 #fff; text-align: center; padding: 4px 2px; font-size: 11px; position: relative; }
+.spielerKarte .prozent { position: absolute; top: 2px; left: 4px; font-weight: bold; font-size: 13px; color: #000080; }
+.spielerKarte .pos { position: absolute; top: 2px; right: 4px; font-weight: bold; color: #888; }
+.spielerKarte.verletzt { background: #f3d9d9; }
+.spielerKarte .kreuz { color: #c00; font-weight: bold; }
+.spielerKarte svg { display: block; margin: 8px auto 2px; }
+.flexZeile { display: flex; gap: 10px; flex-wrap: wrap; }
+.flexSpalte { display: flex; flex-direction: column; gap: 8px; }
+.waechst { flex: 1; min-width: 220px; }
+
+/* Startbildschirm */
+#startBild { background: repeating-linear-gradient(45deg, #9a9a9a 0 14px, #a8a8a8 14px 28px); padding: 12px; border: 2px solid; border-color: #808080 #fff #fff #808080; }
+.startKopf { font-size: 30px; font-weight: bold; }
+.startKopf .boong { color: #880000; }
+.startKopf .unter { color: #555; font-size: 17px; display: block; }
+.portraetBox { background: #fff; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; text-align: center; padding: 6px; }
+.pfeilKnopf { font-size: 16px; padding: 4px 10px; min-height: 38px; min-width: 44px; }
+.vereinsNameFeld { background: #00907a; color: #fff; font-weight: bold; text-align: center; padding: 7px; font-size: 16px; letter-spacing: 1px; }
+.schwarzLeiste { background: #000; color: #fff; text-align: center; padding: 4px; font-size: 11px; letter-spacing: 2px; }
+
+/* Schreibtisch-Szene */
+#bueroSzene { position: relative; background: linear-gradient(180deg, #e8963f 0 62%, #b5651d 62% 100%); border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; min-height: 300px; overflow: hidden; }
+.hotspot { position: absolute; background: rgba(255,255,255,.14); border: 2px dashed rgba(255,255,255,.65); color: #fff; font-weight: bold; font-size: 12px; cursor: pointer; padding: 4px; text-shadow: 1px 1px 1px #000; min-height: 40px; }
+.hotspot:hover { background: rgba(255,255,0,.35); }
+.bueroDeko { position: absolute; pointer-events: none; }
+
+/* Spieltag */
+#anzeigetafel { background: linear-gradient(180deg, #8b5a2b, #6e451d); color: #ffe9a8; border: 4px solid #4a2f12; text-align: center; padding: 8px; font-family: "Courier New", monospace; box-shadow: inset 0 0 0 3px #a9743a; }
+#anzeigetafel .gross { font-size: 34px; font-weight: bold; letter-spacing: 2px; }
+#spielfeld { position: relative; background: repeating-linear-gradient(90deg, #3d9e46 0 40px, #359540 40px 80px); border: 3px solid #fff; height: 240px; margin-top: 8px; overflow: hidden; }
+#spielfeld .linieMitte { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: rgba(255,255,255,.85); }
+#spielfeld .kreisMitte { position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin: -37px 0 0 -37px; border: 3px solid rgba(255,255,255,.85); border-radius: 50%; }
+#ball { position: absolute; width: 22px; height: 22px; font-size: 19px; line-height: 22px; text-align: center; transition: left .3s linear, top .3s linear; z-index: 3; }
+#tickerBox { background: #000; color: #fff; padding: 8px; height: 170px; overflow-y: auto; font-size: 13px; margin-top: 8px; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; }
+#tickerBox .tor { color: #7dff7d; font-weight: bold; }
+#tickerBox .wichtig { color: #ffd75e; }
+.bandenZeile { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; }
+.bande { flex: 1; min-width: 90px; background: #123a7d; color: #fff; text-align: center; font-size: 11px; font-weight: bold; padding: 5px 2px; border: 1px solid #fff; }
+
+/* Stadion / Zeitung */
+.zeitung { background: #fdf6d8; border: 2px solid #888; padding: 14px; font-family: Georgia, "Times New Roman", serif; }
+.zeitung h2 { font-family: Georgia, serif; border-bottom: 3px double #000; padding-bottom: 4px; }
+.angebotKarte { background: #fff; border: 2px solid; border-color: #fff #404040 #404040 #fff; padding: 8px; margin-bottom: 8px; }
+.bandenSlot { background: #123a7d; color: #fff; padding: 8px; text-align: center; font-weight: bold; min-height: 52px; border: 2px solid #0a2550; }
+.bandenSlot.leer { background: #777; color: #ddd; font-weight: normal; }
+
+/* Dialog & Toast */
+#dialogHintergrund { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 12px; }
+#dialogBox { max-width: 560px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 0; }
+#dialogBox .dialogTitel { background: linear-gradient(90deg, var(--winBlau), var(--winBlau2)); color: #fff; font-weight: bold; padding: 5px 8px; }
+#dialogBox .dialogInhalt { padding: 12px; }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #ffffcc; border: 2px solid #404040; padding: 9px 16px; z-index: 60; font-weight: bold; box-shadow: 3px 3px 0 rgba(0,0,0,.3); max-width: 92vw; text-align: center; }
+.meterRot { background: #d33; } .meterGelb { background: #e8b400; } .meterGruen { background: #2a2; }
+.konfetti { font-size: 22px; text-align: center; }
+svg.karikatur { max-width: 100%; height: auto; }
+
+@media (max-width: 720px) {
+  #aktionsLeiste { width: 86px; flex-basis: 86px; padding: 4px; gap: 4px; }
+  button.aktion { font-size: 11px; min-height: 44px; padding: 8px 1px; }
+  #inhalt { padding: 5px; }
+  .spielerKarte { width: 74px; }
+  #spielfeld { height: 190px; }
+  .startKopf { font-size: 24px; }
+}

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Chantis Boong-Manager – Die ultimatiefe Fußballsimulation</title>
+<meta name="description" content="Fußball-Manager im Retro-Stil von 1996: Bundesliga, DFB-Pokal, DM-Wirtschaft, Manag-o-meter.">
+<meta name="theme-color" content="#008080">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="desktop">
+  <div id="fenster">
+    <div id="titelLeiste">
+      <span id="titelIcon">⚽</span>
+      <span id="titelText">Boong?! – Chantis Boong-Manager</span>
+      <span class="titelKnopf">_</span><span class="titelKnopf">▢</span><span class="titelKnopf">✕</span>
+    </div>
+    <div id="updateBanner" class="versteckt">
+      <span>🎉 Neue Version <b id="updateVersion"></b> verfügbar!</span>
+      <button id="updateKnopf" class="w95knopf">Jetzt aktualisieren</button>
+    </div>
+    <div id="hauptbereich">
+      <main id="inhalt"><!-- Bildschirme werden per JS gerendert --></main>
+      <nav id="aktionsLeiste">
+        <button class="aktion" data-ziel="uebersicht" style="--farbe:#0000cc">Übersicht</button>
+        <button class="aktion" data-ziel="mannschaft" style="--farbe:#cc00cc">Training</button>
+        <button class="aktion" data-ziel="spiel" style="--farbe:#008800">Spiel</button>
+        <button class="aktion" data-ziel="vertraege" style="--farbe:#cc0000">Verträge</button>
+        <button class="aktion" data-ziel="schreibtisch" style="--farbe:#880000">Schreibtisch</button>
+        <button class="aktion" data-ziel="stadion" style="--farbe:#009999">Stadion</button>
+        <button class="aktion" data-ziel="saisonende" style="--farbe:#555555">Saisonende</button>
+        <div class="aktionsZeile">
+          <button class="aktion klein" id="knopfSpeichern" title="Speichern">💾</button>
+          <button class="aktion klein" id="knopfInfo" title="Info">ℹ️</button>
+        </div>
+        <button class="aktion" data-ziel="config" style="--farbe:#333333">Config</button>
+        <button class="aktion" data-ziel="ende" style="--farbe:#333333">Ende 🚪</button>
+      </nav>
+    </div>
+    <div id="statusLeiste">
+      <span id="statusLinks">Bereit.</span>
+      <span id="statusRechts"></span>
+    </div>
+  </div>
+</div>
+<div id="dialogHintergrund" class="versteckt"><div id="dialogBox" class="w95fenster"></div></div>
+<div id="toast" class="versteckt"></div>
+<script src="daten.js"></script>
+<script src="logik.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
