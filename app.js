@@ -1,6 +1,6 @@
 /* Chantis Boong-Manager – Oberfläche. Spiellogik liegt in logik.js. */
 'use strict';
-const VERSION = '1.1';
+const VERSION = '1.2';
 const SAVE_KEY = 'chantis-boong-manager-v1';
 const $ = sel => document.querySelector(sel);
 const inhalt = () => $('#inhalt');
@@ -180,6 +180,7 @@ function spielerFigurSVG(sp, verein, opts) {
   else if (p.mundArt === 'laecheln') kopf += '<path d="M43 ' + r1(ky + 11) + ' Q50 ' + r1(ky + 18.5) + ' 57 ' + r1(ky + 11) + '" stroke="#222" stroke-width="2" fill="none"/>';
   else kopf += '<path d="M44.5 ' + r1(ky + 13.5) + ' Q50 ' + r1(ky + 15) + ' 55.5 ' + r1(ky + 13.5) + '" stroke="#222" stroke-width="1.8" fill="none"/>';
   if (p.schweiss) kopf += '<g fill="#7ec8f7" stroke="#2277aa" stroke-width="0.9"><path d="M' + r1(50 - krx - 4) + ' 16 q3.4 5.4 0 8 q-3.4 -2.6 0 -8Z"/><path d="M' + r1(50 + krx + 1) + ' 10 q3.4 5.4 0 8 q-3.4 -2.6 0 -8Z"/></g>';
+  if (opts.torwart) [-1, 1].forEach(seite => { const hx = 50 + seite * (tx + 6); g += '<circle cx="' + r1(hx) + '" cy="107" r="6.4" fill="#ffffff" stroke="#222" stroke-width="1.6"/><path d="M' + r1(hx - 3.6) + ' 103.6 v-3.4 M' + r1(hx) + ' 103 v-4 M' + r1(hx + 3.6) + ' 103.6 v-3.4" stroke="#222" stroke-width="1.3" fill="none"/>'; });
   const innen = '<g' + (p.neigung > 0.3 ? ' transform="rotate(' + r1(p.neigung) + ' 50 164)"' : '') + '>' + g + '<g class="kopf">' + kopf + '</g></g>';
   const inhaltFigur = opts.hockend ? '<g transform="translate(0 30) scale(1 0.82)">' + innen + '</g>' : innen;
   if (opts.nurInnen) return inhaltFigur;
@@ -656,12 +657,12 @@ function renderSpiel() {
   }
   const pruef = L.aufstellungGueltig(S);
   const schiri = match ? match.ctx.schiri : null;
-  const banden = S.sponsoren.banden.map(b => b ? b.name : null).filter(Boolean);
   inhalt().innerHTML =
     '<div id="anzeigetafel"><div>' + info.titel + '</div><div class="gross">' + esc(info.heimName) + ' 0 : 0 ' + esc(info.gastName) + '</div>' +
-    '<div class="klein">Gastgeber links – Seitenwechsel gibt es nicht, „um Verwirrung zu vermeiden“.</div></div>' +
-    '<div class="bandenZeile">' + (banden.length ? banden.map(b => '<div class="bande">' + esc(b) + '</div>').join('') : '<div class="bande" style="background:#777">HIER KÖNNTE IHRE WERBUNG STEHEN</div>') + '</div>' +
-    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="feldFiguren">' + vorschauFigurenHTML(info) + '</div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
+    '<div class="klein">Dein Team verteidigt in der 1. Halbzeit das untere Tor und greift nach oben an – zur Halbzeit wechseln die Seiten.</div></div>' +
+    zuschauerHTML() +
+    bandenHTML() +
+    spielfeldHTML(feldFigurenBauen(info)) +
     '<div class="flexZeile" style="margin-top:10px">' +
       '<div class="w95feld waechst"><b>🧑‍⚖️ Schiedsrichter</b><br><span id="schiriInfo">Wird beim Anpfiff vorgestellt – seine Einstellung zählt: Strenge Schiris bestrafen die brutale Spielweise.</span><br>' +
       '<span class="klein">Gegner: <b>' + esc(info.gegnerName) + '</b> (Trainer: ' + esc(info.gegnerTrainer) + ') · Deine Spielweise: <b>' + S.spielweise + '</b></span></div>' +
@@ -677,20 +678,42 @@ function renderSpiel() {
   $('#anpfiff').addEventListener('click', () => matchStarten(info));
   statusLinks('Spieltag: ' + info.heimName + ' gegen ' + info.gastName + '.');
 }
-/* Feld-Figuren am Spieltag: Startelf & Gegner als kleine Comic-Figuren,
-   die dem Ball hinterherlaufen. Positionen in % des Spielfelds. */
+/* ---------- Spielfeld & Spieltag-Animation (v1.2) ----------
+   Senkrechtes Spielfeld (Tore oben/unten) auf Chanties Wunsch, Rahmen
+   wie im Original: Holz-Anzeigetafel, Zuschauerränge mit Flutlicht,
+   Werbebanden, Text-Ticker, Schiri-Porträt, Wechsel-Knopf.
+   Die Spiel-Simulation (logik.js) bleibt unverändert – hier wird nur
+   dargestellt: Der Ball läuft pfadbasiert (Pässe, Dribbling, Flugbälle,
+   Schüsse), die Torwarte hechten, Tore haben Netze, und zur Halbzeit
+   wechseln die Teams die Seiten. Koordinaten in % des Felds:
+   x = 0..100 (links→rechts), y = 0 (oberes Tor) .. 100 (unteres Tor). */
 const FORMATION = [[6, 50], [20, 15], [20, 38], [20, 62], [20, 85], [38, 12], [38, 37], [38, 63], [38, 88], [56, 38], [56, 62]];
 function gegnerFarben(info) {
   return (info.gegner && info.gegner.ligaIdx != null) ? LIGA_VEREINE[info.gegner.ligaIdx] : ['', '', '', '', '#7a1f1f', '#f0e0c0'];
 }
+function untenSeiteFuer(userHeim, haelfte) {
+  const u = userHeim ? 'heim' : 'gast';
+  return haelfte === 1 ? u : (u === 'heim' ? 'gast' : 'heim');
+}
+function basisPosFuer(userHeim, haelfte, seite, spot) {
+  const unten = seite === untenSeiteFuer(userHeim, haelfte);
+  const tiefe = spot[0], breite = spot[1];
+  return unten ? { x: breite, y: 99 - tiefe * 0.9 } : { x: 100 - breite, y: 1 + tiefe * 0.9 };
+}
+function untenSeite() { return match ? untenSeiteFuer(match.info.userHeim, match.haelfte || 1) : 'heim'; }
+function istUnten(seite) { return seite === untenSeite(); }
+function angriffsRichtung(seite) { return istUnten(seite) ? -1 : 1; } // -1 = nach oben (y wird kleiner)
+function torwartVerein(seite) { return ['', '', '', '', seite === 'heim' ? '#f7d117' : '#ff8c1a', '#1c1c1c']; }
 function feldFigurenBauen(info) {
   const userVerein = L.eigenerVerein(S);
   const gVerein = gegnerFarben(info);
   const aktive = S.kader.filter(sp => sp.aktiv);
   const bauen = (liste, verein, seite, staerken) => liste.map((sp, i) => {
     const spot = FORMATION[i % FORMATION.length];
-    const x = seite === 'heim' ? spot[0] : 100 - spot[0];
-    return { key: seite + i, sp, verein, staerke: staerken[i], seite, x, y: spot[1], bx: x, by: spot[1] };
+    const istTW = i === 0;
+    const pos = basisPosFuer(info.userHeim, 1, seite, spot);
+    return { key: seite + i, sp, verein: istTW ? torwartVerein(seite) : verein, staerke: staerken[i], seite, torwart: istTW,
+      x: pos.x, y: pos.y, bx: pos.x, by: pos.y, tx: pos.x, ty: pos.y, szeneZiel: null, annahme: false, presse: false, laeuft: false };
   });
   const userSeite = info.userHeim ? 'heim' : 'gast';
   const gegnerSeite = info.userHeim ? 'gast' : 'heim';
@@ -700,35 +723,260 @@ function feldFigurenBauen(info) {
   return userFiguren.concat(bauen(gegnerListe, gVerein, gegnerSeite, gegnerStaerken));
 }
 function feldFigurDiv(f) {
-  return '<div class="feldFigur" data-figur="' + f.key + '" style="left:' + Math.round(f.x) + '%;top:' + Math.round(f.y) + '%">' +
-    spielerFigurSVG(f.sp, f.verein, { breite: 30, staerke: f.staerke, nummer: false, klasse: config.animationen ? 'laeufer' : '' }) + '</div>';
+  return '<div class="feldFigur' + (f.torwart ? ' torwartFigur' : '') + '" data-figur="' + f.key + '" data-seite="' + f.seite + '" data-rolle="' + (f.torwart ? 'torwart' : 'feld') + '" style="left:' + f.x.toFixed(1) + '%;top:' + f.y.toFixed(1) + '%">' +
+    spielerFigurSVG(f.sp, f.verein, { breite: 30, staerke: f.staerke, nummer: false, torwart: f.torwart }) + '</div>';
 }
-function vorschauFigurenHTML(info) {
-  return feldFigurenBauen(info).map(feldFigurDiv).join('');
+function spielfeldHTML(figuren) {
+  return '<div id="spielfeld">' +
+    '<div class="tor torOben"><div class="netz"></div></div><div class="tor torUnten"><div class="netz"></div></div>' +
+    '<div class="strafraum strafraumOben"></div><div class="strafraum strafraumUnten"></div>' +
+    '<div class="torraum torraumOben"></div><div class="torraum torraumUnten"></div>' +
+    '<div class="linieMitte"></div><div class="kreisMitte"></div>' +
+    '<div class="elfpunkt elfpunktOben"></div><div class="elfpunkt elfpunktUnten"></div>' +
+    '<div id="feldFiguren">' + figuren.map(feldFigurDiv).join('') + '</div>' +
+    '<div id="ballSchatten"></div><div id="ball">⚽</div></div>';
 }
-function figurenBewegen() {
-  if (!match || !match.figuren || !config.animationen) return;
-  const ball = match.ballPos || { x: 48, y: 44 };
-  ['heim', 'gast'].forEach(seite => {
-    let naechste = null, minD = 1e9;
-    match.figuren.filter(f => f.seite === seite).forEach(f => { const d = Math.hypot(f.x - ball.x, f.y - ball.y); if (d < minD) { minD = d; naechste = f; } });
-    match.figuren.filter(f => f.seite === seite).forEach(f => {
-      const chase = f === naechste ? 0.5 : 0.13;
-      const tx = f.bx + (ball.x - f.bx) * chase + (Math.random() * 3 - 1.5);
-      const ty = f.by + (ball.y - f.by) * chase + (Math.random() * 3 - 1.5);
-      f.x = Math.max(3, Math.min(97, f.x + (tx - f.x) * 0.65));
-      f.y = Math.max(5, Math.min(93, f.y + (ty - f.y) * 0.65));
+function zuschauerHTML() {
+  const farben = ['#d33', '#37c', '#fc3', '#3a5', '#eee', '#f80', '#95c', '#2aa'];
+  const haute = ['#f6cf9f', '#e5b98c', '#c98d5f', '#8a5a33'];
+  let saat = 1234567, fans = '';
+  const zuf = () => { saat = (saat * 37 + 11) % 9973; return saat / 9973; };
+  for (let i = 0; i < 66; i++) {
+    fans += '<span class="fan" style="background:radial-gradient(circle at 50% 30%, ' + haute[Math.floor(zuf() * 4)] + ' 0 30%, ' + farben[Math.floor(zuf() * farben.length)] + ' 31% 100%);animation-delay:-' + (zuf() * 1.3).toFixed(2) + 's"></span>';
+  }
+  return '<div id="zuschauer">' + fans + '</div>';
+}
+function bandenHTML() {
+  const banden = S.sponsoren.banden.map(b => b ? b.name : null).filter(Boolean);
+  if (banden.length) return '<div class="bandenZeile">' + banden.map(b => '<div class="bande">' + esc(b) + '</div>').join('') + '</div>';
+  return '<div class="bandenZeile"><div class="bande" style="background:#777">HIER KÖNNTE IHRE WERBUNG STEHEN</div><div class="bande">WURST-EXPRESS</div><div class="bande" style="background:#7a1f1f">POMMES &amp; CO.</div></div>';
+}
+function schiriFigurHTML(ctx) {
+  return spielerFigurSVG({ id: 4711, form: 62, nr: 0, name: ctx.schiri.name }, ['', '', '', '', '#232323', '#232323'], { breite: 44, nummer: false, staerke: 62 });
+}
+
+/* ----- Ball- & Figuren-Engine (requestAnimationFrame) -----
+   Der Ball kennt nur Segmente mit Höchstgeschwindigkeit – er
+   teleportiert nie. Bei hängenden Frames wird die verstrichene
+   Zeit gedeckelt (Zeitlupe statt Sprung). */
+const TEMPO_PASS = 82, TEMPO_SCHUSS = 250, TEMPO_FLUG = 125, TEMPO_ROLLEN = 62;
+let animRaf = null, animLetzt = 0, animZielZeit = 0;
+function animInit() {
+  if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+  animLetzt = 0;
+  if (!match) return;
+  const A = match.anim || (match.anim = { szenen: [], szeneAktivBis: 0, ruheSeit: 0, generation: 0, anstossFaellig: null });
+  if (!A.ball) A.ball = { x: 50, y: 50, z: 0, halter: null, seg: null, schlange: [] };
+  if (!A.besitz) A.besitz = match.info.userHeim ? 'heim' : 'gast';
+  if (!config.animationen) return;
+  document.querySelectorAll('#feldFiguren .feldFigur').forEach(el => { el.style.margin = '0px'; el.style.left = '0px'; el.style.top = '0px'; });
+  ['ball', 'ballSchatten'].forEach(id => { const el = document.getElementById(id); if (el) { el.style.left = '0px'; el.style.top = '0px'; } });
+  animRaf = requestAnimationFrame(animSchleife);
+}
+function figurSetzen(f, m) {
+  const el = document.querySelector('#feldFiguren [data-figur="' + f.key + '"]');
+  if (!el) return;
+  const px = f.x / 100 * m.w - el.offsetWidth / 2;
+  const py = f.y / 100 * m.h - el.offsetHeight;
+  el.style.transform = 'translate(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px)';
+}
+function ballSetzen(m) {
+  const b = match.anim.ball;
+  const ball = document.getElementById('ball'), schatten = document.getElementById('ballSchatten');
+  if (ball) ball.style.transform = 'translate(' + (b.x / 100 * m.w).toFixed(1) + 'px,' + (b.y / 100 * m.h).toFixed(1) + 'px) translate(-50%,-50%) scale(' + (1 + b.z * 0.45).toFixed(2) + ')';
+  if (schatten) {
+    schatten.style.transform = 'translate(' + (b.x / 100 * m.w).toFixed(1) + 'px,' + (b.y / 100 * m.h).toFixed(1) + 'px) translate(-50%,-50%) scale(' + (1 - b.z * 0.3).toFixed(2) + ')';
+    schatten.style.opacity = (0.35 - b.z * 0.18).toFixed(2);
+  }
+}
+function ballSegment(x, y, tempo, opts) {
+  opts = opts || {};
+  const b = match.anim.ball;
+  const dist = Math.hypot(x - b.x, y - b.y);
+  b.schlange.push({ x0: b.x, y0: b.y, x1: x, y1: y, dauer: Math.max(60, dist / tempo * 1000), verstrichen: 0, typ: opts.typ || 'pass', zMax: opts.zMax || 0, beiAnkunft: opts.beiAnkunft || null });
+  b.halter = null;
+}
+function ballUpdate(dt) {
+  const b = match.anim.ball;
+  if (!b.seg && b.schlange.length) b.seg = b.schlange.shift();
+  if (b.seg) {
+    const s = b.seg;
+    s.verstrichen += dt;
+    const k = Math.min(1, s.verstrichen / s.dauer);
+    let e = k;
+    if (s.typ === 'pass') e = 1 - (1 - k) * (1 - k);
+    b.x = s.x0 + (s.x1 - s.x0) * e;
+    b.y = s.y0 + (s.y1 - s.y0) * e;
+    b.z = s.typ === 'flug' ? Math.sin(k * Math.PI) * s.zMax : 0;
+    if (k >= 1) { const cb = s.beiAnkunft; b.seg = null; b.z = 0; b.x = s.x1; b.y = s.y1; if (cb) cb(); }
+  } else if (b.halter) {
+    const f = match.figuren.find(x => x.key === b.halter);
+    if (f) { b.x = f.x; b.y = f.y + angriffsRichtung(f.seite) * 2.4; b.z = 0; }
+  }
+}
+function figurenVon(seite) { return match.figuren.filter(f => f.seite === seite); }
+function figurenZieleBerechnen() {
+  const A = match.anim, b = A.ball;
+  const shiftX = (b.x - 50) * 0.13, shiftY = (b.y - 50) * 0.17;
+  match.figuren.forEach(f => {
+    f.presse = false;
+    if (f.torwart) {
+      const unten = istUnten(f.seite);
+      const weitWeg = unten ? b.y < 42 : b.y > 58;
+      f.tx = Math.max(33, Math.min(67, 50 + (b.x - 50) * 0.5));
+      f.ty = weitWeg ? f.by + (unten ? -4.5 : 4.5) : f.by;
+    } else if (f.szeneZiel) { f.tx = f.szeneZiel.x; f.ty = f.szeneZiel.y; }
+    else if (f.annahme) { f.tx = f.x; f.ty = f.y; }
+    else { f.tx = f.bx + shiftX; f.ty = f.by + shiftY; }
+    f.tx = Math.max(3, Math.min(97, f.tx));
+    f.ty = Math.max(3.5, Math.min(96.5, f.ty));
+  });
+  // Pressing: die zwei nächsten Feldspieler der verteidigenden Seite jagen den Ballführer
+  if (b.halter) {
+    const halter = match.figuren.find(f => f.key === b.halter);
+    if (halter) {
+      const gegner = halter.seite === 'heim' ? 'gast' : 'heim';
+      figurenVon(gegner).filter(f => !f.torwart && !f.szeneZiel)
+        .sort((a, c) => Math.hypot(a.x - halter.x, a.y - halter.y) - Math.hypot(c.x - halter.x, c.y - halter.y))
+        .slice(0, 2).forEach(f => { f.presse = true; f.tx = halter.x; f.ty = halter.y + (istUnten(gegner) ? 2.5 : -2.5); });
+    }
+  }
+}
+function figurenUpdate(dt) {
+  match.figuren.forEach(f => {
+    const dx = f.tx - f.x, dy = f.ty - f.y;
+    const dist = Math.hypot(dx, dy);
+    const tempoF = f.torwart ? 40 : (f.presse ? 47 : 34);
+    const schritt = Math.min(dist, tempoF * dt / 1000);
+    if (dist > 0.05 && schritt > 0) { f.x += dx / dist * schritt; f.y += dy / dist * schritt; }
+    const bewegt = schritt > 0.1;
+    if (bewegt !== f.laeuft) {
+      f.laeuft = bewegt;
       const el = document.querySelector('#feldFiguren [data-figur="' + f.key + '"]');
-      if (el) { el.style.left = f.x + '%'; el.style.top = f.y + '%'; }
-    });
+      if (el && !el.classList.contains('hechtL') && !el.classList.contains('hechtR') && !el.classList.contains('geschlagen')) {
+        const svg = el.querySelector('svg');
+        if (svg) svg.classList.toggle('laeufer', bewegt);
+      }
+    }
   });
 }
-function torFeier(vorher) {
+function animSchleife(ts) {
+  animRaf = null;
+  if (!match || !match.anim) return;
+  const feld = document.getElementById('spielfeld');
+  if (!feld) return; // Bildschirm gewechselt – animInit startet die Schleife bei Bedarf neu
+  animRaf = requestAnimationFrame(animSchleife);
+  if (!animLetzt) animLetzt = ts;
+  const dt = Math.max(0, Math.min(24, ts - animLetzt));
+  animLetzt = ts;
+  if (match.laeuft) {
+    ballUpdate(dt);
+    if (ts - animZielZeit > 160) { animZielZeit = ts; figurenZieleBerechnen(); }
+    figurenUpdate(dt);
+    regieUpdate(ts);
+  }
+  const m = { w: feld.clientWidth, h: feld.clientHeight };
+  match.figuren.forEach(f => figurSetzen(f, m));
+  ballSetzen(m);
+}
+
+/* ----- Szenen: Die Animation folgt den Ereignissen der Simulation ----- */
+function passZielFinden(seite, von, fortschritt) {
+  const dir = angriffsRichtung(seite);
+  const kandidaten = figurenVon(seite).filter(f => !f.torwart && f.key !== von.key);
+  let best = null, bestWert = -1e9;
+  kandidaten.forEach(f => {
+    const dist = Math.hypot(f.x - von.x, f.y - von.y);
+    if (dist < 4) return;
+    const vor = (f.y - von.y) * dir;
+    const wert = vor * (fortschritt ? 1.6 : 0.4) - dist * 0.55 + Math.random() * 6;
+    if (wert > bestWert) { bestWert = wert; best = f; }
+  });
+  return best || kandidaten[0] || von;
+}
+function passZu(von, seite, fortschritt, extra) {
+  const b = match.anim.ball;
+  const ziel = passZielFinden(seite, von, fortschritt);
+  const dist = Math.hypot(ziel.x - b.x, ziel.y - b.y);
+  const flug = dist > 46;
+  ziel.annahme = true;
+  ballSegment(ziel.x, ziel.y, flug ? TEMPO_FLUG : TEMPO_PASS, { typ: flug ? 'flug' : 'pass', zMax: 0.9, beiAnkunft: () => { ziel.annahme = false; b.halter = ziel.key; if (extra) extra(ziel); } });
+}
+function ballUebernehmen(seite, cb) {
+  const A = match.anim, b = A.ball;
+  A.besitz = seite;
+  const figs = figurenVon(seite).filter(f => !f.torwart);
+  if (!figs.length) return;
+  const ziel = figs.reduce((a, c) => (Math.hypot(c.x - b.x, c.y - b.y) < Math.hypot(a.x - b.x, a.y - b.y) ? c : a), figs[0]);
+  b.halter = null;
+  ziel.annahme = true;
+  ballSegment(ziel.x, ziel.y, TEMPO_PASS, { typ: 'pass', beiAnkunft: () => { ziel.annahme = false; b.halter = ziel.key; if (cb) cb(ziel); } });
+}
+function dribbelZu(fig, x, y, dauer, beiEnde) {
+  const gen = match.anim.generation;
+  fig.szeneZiel = { x, y };
+  match.anim.szeneAktivBis = performance.now() + dauer;
+  setTimeout(() => {
+    if (!match || !match.anim || match.anim.generation !== gen) return;
+    if (fig.szeneZiel && fig.szeneZiel.x === x && fig.szeneZiel.y === y) fig.szeneZiel = null;
+    if (beiEnde) beiEnde();
+  }, dauer);
+}
+function szeneAnstoss(seite) {
+  const A = match.anim, b = A.ball;
+  A.generation++;
+  A.besitz = seite;
+  A.anstossFaellig = null;
+  match.figuren.forEach(f => { f.szeneZiel = null; f.annahme = false; });
+  b.schlange.length = 0; b.seg = null; b.halter = null;
+  const figs = figurenVon(seite).filter(f => !f.torwart);
+  const mitte = figs.reduce((a, c) => (Math.abs(c.bx - 50) + Math.abs(c.by - 50) < Math.abs(a.bx - 50) + Math.abs(a.by - 50) ? c : a), figs[0]);
+  ballSegment(50, 50, TEMPO_ROLLEN, { typ: 'rollen', beiAnkunft: () => { b.halter = mitte.key; } });
+  A.szeneAktivBis = performance.now() + 700;
+}
+function szeneAufbau(seite) {
+  const A = match.anim, b = A.ball;
+  A.besitz = seite;
+  const gen = A.generation;
+  const halter = b.halter ? match.figuren.find(f => f.key === b.halter && f.seite === seite && !f.torwart) : null;
+  const kette = (von, n) => {
+    if (!match || !match.anim || A.generation !== gen) return;
+    if (n <= 0) {
+      const dir = angriffsRichtung(seite);
+      dribbelZu(von, Math.max(6, Math.min(94, von.x + (Math.random() * 10 - 5))), Math.max(6, Math.min(94, von.y + dir * 9)), 550, null);
+      return;
+    }
+    passZu(von, seite, true, (empf) => kette(empf, n - 1));
+  };
+  if (halter) kette(halter, 2 + (Math.random() < 0.5 ? 1 : 0));
+  else ballUebernehmen(seite, (fig) => kette(fig, 2));
+  A.szeneAktivBis = performance.now() + 500;
+}
+function szeneBallgewinn(seiteNeu) {
+  ballUebernehmen(seiteNeu, null);
+  match.anim.szeneAktivBis = performance.now() + 500;
+}
+function twHecht(tw, zielX) {
+  const el = document.querySelector('#feldFiguren [data-figur="' + tw.key + '"]');
+  if (!el) return;
+  const svg = el.querySelector('svg');
+  if (svg) svg.classList.remove('laeufer');
+  el.classList.add(zielX < tw.x ? 'hechtL' : 'hechtR');
+  tw.szeneZiel = { x: Math.max(30, Math.min(70, zielX)), y: tw.by };
+  setTimeout(() => { el.classList.remove('hechtL', 'hechtR'); if (match) tw.szeneZiel = null; }, 800);
+}
+function twGeschlagen(tw) {
+  const el = document.querySelector('#feldFiguren [data-figur="' + tw.key + '"]');
+  if (!el) return;
+  el.classList.add('geschlagen');
+  setTimeout(() => el.classList.remove('geschlagen'), 1500);
+}
+function torFeierSeite(seite) {
   if (!match || !match.figuren) return;
-  const seite = match.ctx.toreH > vorher.h ? 'heim' : 'gast';
   const andere = seite === 'heim' ? 'gast' : 'heim';
+  const b = match.anim.ball;
   let torschuetze = null, minD = 1e9;
-  match.figuren.filter(f => f.seite === seite).forEach(f => { const d = Math.hypot(f.x - 48, f.y - 44); if (d < minD) { minD = d; torschuetze = f; } });
+  match.figuren.filter(f => f.seite === seite).forEach(f => { const d = Math.hypot(f.x - b.x, f.y - b.y); if (d < minD) { minD = d; torschuetze = f; } });
   match.figuren.forEach(f => {
     const el = document.querySelector('#feldFiguren [data-figur="' + f.key + '"]');
     if (!el) return;
@@ -738,6 +986,173 @@ function torFeier(vorher) {
   });
   setTimeout(() => { document.querySelectorAll('#feldFiguren .feldFigur').forEach(el => el.classList.remove('jubel', 'geknickt', 'torschuetze')); }, 1800);
 }
+function szeneAngriff(seite, ergebnis) {
+  const A = match.anim, b = A.ball;
+  A.generation++;
+  A.besitz = seite;
+  b.schlange.length = 0; b.seg = null;
+  const halter = b.halter ? match.figuren.find(f => f.key === b.halter) : null;
+  if (halter && halter.seite === seite && !halter.torwart) schussVorbereiten(seite, ergebnis, halter);
+  else ballUebernehmen(seite, (fig) => schussVorbereiten(seite, ergebnis, fig));
+  A.szeneAktivBis = performance.now() + 500;
+}
+function schussVorbereiten(seite, ergebnis, stuermer) {
+  if (!match || !match.anim) return;
+  const dir = angriffsRichtung(seite);
+  dribbelZu(stuermer, 50 + (Math.random() * 16 - 8), dir < 0 ? 17 : 83, 620, () => schussAbgeben(seite, ergebnis, stuermer));
+}
+function schussAbgeben(seite, ergebnis, stuermer) {
+  if (!match || !match.anim) return;
+  const A = match.anim, b = A.ball;
+  const dir = angriffsRichtung(seite);
+  const verteidiger = seite === 'heim' ? 'gast' : 'heim';
+  const tw = figurenVon(verteidiger).find(f => f.torwart);
+  b.halter = null;
+  let zielX, zielY;
+  if (ergebnis === 'tor') { zielX = 50 + (Math.random() * 18 - 9); zielY = dir < 0 ? 2.0 : 98.0; }
+  else if (ergebnis === 'parade') { zielX = Math.max(38, Math.min(62, tw.x + (Math.random() < 0.5 ? -1 : 1) * (6 + Math.random() * 5))); zielY = tw.by; }
+  else { zielX = (Math.random() < 0.5 ? 31 : 69) + (Math.random() * 4 - 2); zielY = dir < 0 ? 1.2 : 98.8; }
+  if (tw) twHecht(tw, zielX);
+  ton(520, 90);
+  ballSegment(zielX, zielY, TEMPO_SCHUSS, { typ: 'schuss', beiAnkunft: () => schussAnkunft(seite, ergebnis, tw, zielX) });
+  A.szeneAktivBis = performance.now() + 450;
+}
+function schussAnkunft(seite, ergebnis, tw, zielX) {
+  if (!match || !match.anim) return;
+  const A = match.anim, b = A.ball;
+  const verteidiger = seite === 'heim' ? 'gast' : 'heim';
+  if (ergebnis === 'tor') {
+    ton(660, 220);
+    const torEl = document.querySelector(b.y < 50 ? '.torOben' : '.torUnten');
+    if (torEl) { torEl.classList.add('treffer'); setTimeout(() => torEl.classList.remove('treffer'), 650); }
+    const fans = document.getElementById('zuschauer');
+    if (fans) { fans.classList.add('jubelnd'); setTimeout(() => fans.classList.remove('jubelnd'), 1900); }
+    if (tw) twGeschlagen(tw);
+    torFeierSeite(seite);
+    A.anstossFaellig = verteidiger;
+    A.szeneAktivBis = performance.now() + 1600;
+  } else if (ergebnis === 'parade') {
+    ton(300, 120);
+    const wegX = Math.max(6, Math.min(94, zielX + (zielX < 50 ? -20 : 20)));
+    const wegY = Math.max(8, Math.min(92, tw.y + angriffsRichtung(verteidiger) * 10));
+    ballSegment(wegX, wegY, TEMPO_ROLLEN, { typ: 'rollen', beiAnkunft: () => ballUebernehmen(verteidiger, null) });
+    A.szeneAktivBis = performance.now() + 700;
+  } else {
+    A.szeneAktivBis = performance.now() + 800;
+    setTimeout(() => { if (match && match.anim) torwartAbschlag(verteidiger); }, 700);
+  }
+}
+function torwartAbschlag(seite) {
+  const A = match.anim, b = A.ball;
+  if (!A) return;
+  const tw = figurenVon(seite).find(f => f.torwart);
+  if (!tw) return;
+  A.besitz = seite;
+  ballSegment(tw.x, tw.y, TEMPO_ROLLEN, { typ: 'rollen', beiAnkunft: () => {
+    if (!match || !match.anim) return;
+    b.halter = tw.key;
+    const figs = figurenVon(seite).filter(f => !f.torwart);
+    const ziel = figs[Math.floor(figs.length / 2)] || figs[0];
+    setTimeout(() => {
+      if (!match || !match.anim) return;
+      b.halter = null;
+      ziel.annahme = true;
+      ballSegment(ziel.x, ziel.y, TEMPO_FLUG, { typ: 'flug', zMax: 1, beiAnkunft: () => { ziel.annahme = false; b.halter = ziel.key; } });
+    }, 350);
+  } });
+}
+function szeneEcke(seite) {
+  const A = match.anim, b = A.ball;
+  A.generation++;
+  A.besitz = seite;
+  b.schlange.length = 0; b.seg = null; b.halter = null;
+  const dir = angriffsRichtung(seite);
+  const eckX = b.x < 50 ? 3.5 : 96.5;
+  const eckY = dir < 0 ? 3.5 : 96.5;
+  ballSegment(eckX, eckY, TEMPO_ROLLEN, { typ: 'rollen', beiAnkunft: () => {
+    if (!match || !match.anim) return;
+    setTimeout(() => {
+      if (!match || !match.anim) return;
+      ballSegment(50 + (Math.random() * 14 - 7), dir < 0 ? 11 : 89, TEMPO_FLUG, { typ: 'flug', zMax: 0.8, beiAnkunft: () => eckeAnkunft(seite) });
+    }, 420);
+  } });
+  A.szeneAktivBis = performance.now() + 600;
+}
+function eckeAnkunft(seite) {
+  if (!match || !match.anim) return;
+  const A = match.anim, b = A.ball;
+  const verteidiger = seite === 'heim' ? 'gast' : 'heim';
+  if (Math.random() < 0.45) {
+    const tw = figurenVon(verteidiger).find(f => f.torwart);
+    ballSegment(tw.x, tw.y, TEMPO_PASS, { typ: 'pass', beiAnkunft: () => torwartAbschlag(verteidiger) });
+  } else {
+    ballSegment(50 + (Math.random() * 20 - 10), 50 + (Math.random() * 16 - 8), TEMPO_FLUG, { typ: 'flug', zMax: 0.7, beiAnkunft: () => ballUebernehmen(verteidiger, null) });
+  }
+  A.szeneAktivBis = performance.now() + 500;
+}
+function szeneStopp(art) {
+  const A = match.anim, b = A.ball;
+  A.generation++;
+  b.schlange.length = 0; b.seg = null;
+  ton(880, 130);
+  setTimeout(() => ton(880, 120), 190);
+  const warte = art === 'verletzungUser' ? 1050 : 700;
+  A.szeneAktivBis = performance.now() + warte + 150;
+  const naechste = art === 'verletzungUser' ? A.besitz : (A.besitz === 'heim' ? 'gast' : 'heim');
+  setTimeout(() => { if (match && match.anim && match.laeuft) ballUebernehmen(naechste, null); }, warte);
+}
+function regieUpdate(jetzt) {
+  const A = match.anim, b = A.ball;
+  if (A.anstossFaellig && jetzt >= A.szeneAktivBis && !b.seg && !b.schlange.length) { szeneAnstoss(A.anstossFaellig); return; }
+  if (A.szenen.length && jetzt >= A.szeneAktivBis && !b.seg) { const sz = A.szenen.shift(); sz(); return; }
+  if (!A.szenen.length && !b.seg && !b.schlange.length && b.halter && jetzt >= A.szeneAktivBis) {
+    if (!A.ruheSeit) A.ruheSeit = jetzt;
+    else if (jetzt - A.ruheSeit > 650) {
+      A.ruheSeit = 0;
+      if (Math.random() < 0.2) szeneBallgewinn(A.besitz === 'heim' ? 'gast' : 'heim');
+      else szeneAufbau(A.besitz);
+    }
+  } else if (b.seg || b.schlange.length) A.ruheSeit = 0;
+}
+function regieAnweisen(ereignisse) {
+  if (!match || !match.anim || !config.animationen) return;
+  if (!document.getElementById('spielfeld')) return; // gerade nicht auf dem Spieltag-Bildschirm
+  const A = match.anim;
+  const plan = (fn) => { if (A.szenen.length < 3) A.szenen.push(fn); };
+  ereignisse.forEach(e => {
+    if (e.art === 'tor') {
+      const seite = e.seite === 'H' ? 'heim' : 'gast';
+      A.szenen.length = 0; // Tor-Szene verdrängt alles andere
+      A.szenen.push(() => szeneAngriff(seite, 'tor'));
+    } else if (e.art === 'chance') {
+      const lh = match.ctx.lh, la = match.ctx.la;
+      const seite = Math.random() < lh / Math.max(0.01, lh + la) ? 'heim' : 'gast';
+      plan(() => szeneAngriff(seite, Math.random() < 0.62 ? 'parade' : 'daneben'));
+    } else if (e.art === 'ecke') {
+      const lh = match.ctx.lh, la = match.ctx.la;
+      const seite = Math.random() < lh / Math.max(0.01, lh + la) ? 'heim' : 'gast';
+      plan(() => szeneEcke(seite));
+    } else if (e.art === 'foul' || e.art === 'rotUser' || e.art === 'verletzungUser') {
+      plan(() => szeneStopp(e.art));
+    }
+  });
+}
+function seitenwechselAnwenden() {
+  if (!match) return;
+  match.haelfte = 2;
+  match.figuren.forEach(f => { f.bx = 100 - f.bx; f.by = 100 - f.by; f.szeneZiel = null; f.annahme = false; });
+  const A = match.anim;
+  if (A) {
+    A.generation++;
+    A.ball.schlange.length = 0; A.ball.seg = null; A.ball.halter = null;
+    A.szenen.length = 0; A.anstossFaellig = null;
+    A.szeneAktivBis = performance.now() + 1300;
+    const kick = match.anstossSeite === 'heim' ? 'gast' : 'heim';
+    setTimeout(() => { if (match && match.anim && match.laeuft) szeneAnstoss(kick); }, 1350);
+  }
+  match.ctx.ticker.push({ art: 'halbzeit', text: '🔄 Seitenwechsel: In der 2. Halbzeit greift dein Team nach unten an – die Torwarte haben die Seiten getauscht.' });
+}
+
 function matchStarten(info) {
   const aktiveNamen = S.kader.filter(sp => sp.aktiv).map(sp => sp.name.split(' ').pop());
   const gegnerNamen = [];
@@ -749,22 +1164,28 @@ function matchStarten(info) {
     userHeim: info.userHeim, userSpielweise: S.spielweise
   };
   const ctx = L.matchErstellen(S, info.gegner, info.art === 'pokal', info.userHeim);
-  match = { ctx, namen, info, folgen: { verletzte: 0, rote: 0 }, laeuft: false, gewaehltAktiv: null, figuren: feldFigurenBauen(info), ballPos: { x: 48, y: 44 } };
+  match = { ctx, namen, info, folgen: { verletzte: 0, rote: 0 }, laeuft: false, gewaehltAktiv: null, figuren: feldFigurenBauen(info), haelfte: 1, anstossSeite: 'heim', seitenwechsel: false, anim: null };
   renderSpielLive();
   toast('Anpfiff! Schiri: ' + ctx.schiri.name + ' (' + ctx.schiri.einstellung + ')');
   matchWeiter();
+  if (config.animationen) szeneAnstoss('heim');
 }
 function renderSpielLive() {
   const { ctx, info } = match;
   inhalt().innerHTML =
     '<div id="anzeigetafel"><div>' + info.titel + ' · ' + ctx.minute + '. Minute</div><div class="gross">' + esc(info.heimName) + ' ' + ctx.toreH + ' : ' + ctx.toreA + ' ' + esc(info.gastName) + '</div></div>' +
-    '<div id="spielfeld"><div class="linieMitte"></div><div class="kreisMitte"></div><div id="feldFiguren">' + (match.figuren ? match.figuren.map(feldFigurDiv).join('') : '') + '</div><div id="ball" style="left:48%;top:44%">⚽</div></div>' +
-    '<div class="flexZeile" style="margin-top:8px;align-items:center">' +
+    zuschauerHTML() +
+    bandenHTML() +
+    spielfeldHTML(match.figuren) +
+    '<div class="flexZeile" style="margin-top:8px;align-items:stretch">' +
+      '<div class="w95feld schiriBox"><b>🧑‍⚖️ Schiedsrichter</b><br>' + schiriFigurHTML(ctx) + '<br><b>' + esc(ctx.schiri.name) + '</b><br><span class="klein">Einstellung: ' + esc(ctx.schiri.einstellung) + '</span></div>' +
+      '<div class="w95feld waechst"><div class="flexZeile" style="align-items:center">' +
       '<button class="w95knopf" id="matchPause">' + (match.laeuft ? '⏸ Pause' : '▶ Weiter') + '</button>' +
       '<button class="w95knopf" id="matchWechsel">🔄 Wechsel (noch ' + ctx.wechselUebrig + ')</button>' +
       '<span class="klein">Spielweise: <b>' + S.spielweise + '</b></span>' +
       ['fair', 'aggressiv', 'brutal'].map(w => '<button class="w95knopf" data-mweise="' + w + '">' + w + '</button>').join('') +
-      '<span class="klein">🧑‍⚖️ ' + esc(ctx.schiri.name) + ' (' + ctx.schiri.einstellung + ')</span>' +
+      '</div>' +
+      '<p class="klein" style="margin-top:6px">' + (match.haelfte === 2 ? '2. Halbzeit – Seiten getauscht: Dein Team greift jetzt nach unten an.' : '1. Halbzeit – dein Team verteidigt das untere Tor und greift nach oben an.') + '</p></div>' +
     '</div>' +
     '<div id="wechselPanel"></div>' +
     '<div id="tickerBox"></div>';
@@ -774,6 +1195,7 @@ function renderSpielLive() {
     S.spielweise = b.dataset.mweise; match.namen.userSpielweise = S.spielweise; speichern(true); renderSpielLive(); tickerNeuZeichnen();
   }));
   tickerNeuZeichnen();
+  animInit();
 }
 function tickerNeuZeichnen() {
   const box = $('#tickerBox'); if (!box || !match) return;
@@ -790,18 +1212,14 @@ function matchWeiter() {
 function matchPausieren() { if (match) { match.laeuft = false; clearInterval(match.timer); } }
 function matchSchritt() {
   if (!match || !match.laeuft) return;
-  const vorher = { h: match.ctx.toreH, a: match.ctx.toreA };
   const ereignisse = L.matchMinute(S, match.ctx, match.namen);
   ereignisse.forEach(e => {
     match.ctx.ticker.push({ art: e.art, text: e.text });
     if (e.art === 'verletzungUser') match.folgen.verletzte++;
     if (e.art === 'rotUser') match.folgen.rote++;
   });
-  const ball = $('#ball');
-  match.ballPos = { x: 4 + Math.random() * 90, y: 6 + Math.random() * 82 };
-  if (ball) { ball.style.left = match.ballPos.x + '%'; ball.style.top = match.ballPos.y + '%'; }
-  figurenBewegen();
-  if (match.ctx.toreH !== vorher.h || match.ctx.toreA !== vorher.a) { ton(660, 220); match.ballPos = { x: 48, y: 44 }; if (ball) { ball.style.left = '48%'; ball.style.top = '44%'; } torFeier(vorher); }
+  if (match.ctx.minute === 46 && !match.seitenwechsel) { match.seitenwechsel = true; seitenwechselAnwenden(); }
+  regieAnweisen(ereignisse);
   const kopf = $('#anzeigetafel .gross');
   if (kopf) kopf.textContent = match.info.heimName + ' ' + match.ctx.toreH + ' : ' + match.ctx.toreA + ' ' + match.info.gastName;
   const kopf2 = $('#anzeigetafel div');

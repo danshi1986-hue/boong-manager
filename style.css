@@ -85,10 +85,34 @@ input[type=range] { width: 100%; min-height: 30px; }
 /* Spieltag */
 #anzeigetafel { background: linear-gradient(180deg, #8b5a2b, #6e451d); color: #ffe9a8; border: 4px solid #4a2f12; text-align: center; padding: 8px; font-family: "Courier New", monospace; box-shadow: inset 0 0 0 3px #a9743a; }
 #anzeigetafel .gross { font-size: 34px; font-weight: bold; letter-spacing: 2px; }
-#spielfeld { position: relative; background: repeating-linear-gradient(90deg, #3d9e46 0 40px, #359540 40px 80px); border: 3px solid #fff; height: 240px; margin-top: 8px; overflow: hidden; }
-#spielfeld .linieMitte { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; background: rgba(255,255,255,.85); }
-#spielfeld .kreisMitte { position: absolute; left: 50%; top: 50%; width: 74px; height: 74px; margin: -37px 0 0 -37px; border: 3px solid rgba(255,255,255,.85); border-radius: 50%; }
-#ball { position: absolute; width: 22px; height: 22px; font-size: 19px; line-height: 22px; text-align: center; transition: left .3s linear, top .3s linear; z-index: 3; }
+#spielfeld { position: relative; background: repeating-linear-gradient(180deg, #3d9e46 0 34px, #359540 34px 68px); border: 3px solid #fff; width: min(100%, 430px); aspect-ratio: 68 / 102; margin: 8px auto 0; overflow: hidden; }
+#spielfeld .linieMitte { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1px; background: rgba(255,255,255,.85); }
+#spielfeld .kreisMitte { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border: 3px solid rgba(255,255,255,.85); border-radius: 50%; }
+#spielfeld .strafraum { position: absolute; left: 50%; transform: translateX(-50%); width: 58%; height: 14.5%; border: 3px solid rgba(255,255,255,.85); }
+#spielfeld .strafraumOben { top: 0; border-top: none; }
+#spielfeld .strafraumUnten { bottom: 0; border-bottom: none; }
+#spielfeld .torraum { position: absolute; left: 50%; transform: translateX(-50%); width: 32%; height: 6%; border: 3px solid rgba(255,255,255,.85); }
+#spielfeld .torraumOben { top: 0; border-top: none; }
+#spielfeld .torraumUnten { bottom: 0; border-bottom: none; }
+#spielfeld .elfpunkt { position: absolute; left: 50%; transform: translateX(-50%); width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.9); }
+#spielfeld .elfpunktOben { top: 10.4%; }
+#spielfeld .elfpunktUnten { bottom: 10.4%; }
+#spielfeld .tor { position: absolute; left: 50%; transform: translateX(-50%); width: 30%; height: 4.6%; z-index: 1; }
+#spielfeld .torOben { top: 0; }
+#spielfeld .torUnten { bottom: 0; }
+#spielfeld .netz { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.55) 0 2px, transparent 2px 7px), repeating-linear-gradient(0deg, rgba(255,255,255,.55) 0 2px, transparent 2px 7px), rgba(210,228,255,.20); border: 2px solid #fff; }
+#spielfeld .torOben .netz { border-top: none; transform-origin: 50% 0; }
+#spielfeld .torUnten .netz { border-bottom: none; transform-origin: 50% 100%; }
+#spielfeld .tor.treffer .netz { animation: netzWulst .6s ease-out; }
+@keyframes netzWulst { 0% { transform: scaleY(1); } 35% { transform: scaleY(1.55); } 100% { transform: scaleY(1); } }
+#ball { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; font-size: 19px; line-height: 22px; text-align: center; z-index: 4; transform: translate(-50%, -50%); will-change: transform; pointer-events: none; }
+#ballSchatten { position: absolute; left: 50%; top: 50%; width: 17px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.35); z-index: 1; transform: translate(-50%, -50%); pointer-events: none; }
+/* Zuschauerränge mit Flutlicht-Glanz (v1.2) */
+#zuschauer { height: 37px; margin-top: 6px; padding: 2px 3px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 1px; overflow: hidden; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; background: radial-gradient(ellipse 70px 30px at 10% -6px, rgba(255,255,214,.55), rgba(255,255,214,0) 70%), radial-gradient(ellipse 70px 30px at 90% -6px, rgba(255,255,214,.55), rgba(255,255,214,0) 70%), linear-gradient(180deg, #2b3a55, #1d2739); }
+#zuschauer .fan { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+#zuschauer.jubelnd .fan { animation: fanHuepfen .38s ease-in-out infinite alternate; }
+@keyframes fanHuepfen { from { transform: translateY(0); } to { transform: translateY(-5px); } }
+.schiriBox { text-align: center; width: 112px; flex: 0 0 112px; }
 #tickerBox { background: #000; color: #fff; padding: 8px; height: 170px; overflow-y: auto; font-size: 13px; margin-top: 8px; border: 2px solid; border-color: #404040 #dfdfdf #dfdfdf #404040; }
 #tickerBox .tor { color: #7dff7d; font-weight: bold; }
 #tickerBox .wichtig { color: #ffd75e; }
@@ -126,7 +150,13 @@ svg.spielerFigur.taenzerinLahm { animation-duration: 1.15s; }
 .tanzReihe { display: flex; justify-content: center; gap: 8px; margin: 4px 0 8px; }
 /* Spieltag-Figuren auf dem Feld */
 #feldFiguren { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.feldFigur { position: absolute; width: 30px; margin-left: -15px; margin-top: -47px; transition: left .3s linear, top .3s linear; }
+.feldFigur { position: absolute; width: 30px; margin-left: -15px; margin-top: -47px; will-change: transform; }
+/* Torwart: Hecht-Parade & geschlagen (v1.2) */
+.feldFigur.torwartFigur svg.spielerFigur { animation: none; }
+.feldFigur.hechtL svg.spielerFigur, .feldFigur.hechtR svg.spielerFigur, .feldFigur.geschlagen svg.spielerFigur { animation: none; transition: transform .18s ease-out; }
+.feldFigur.hechtL svg.spielerFigur { transform: rotate(-64deg) translate(-5px, 3px); transform-origin: 50% 88%; }
+.feldFigur.hechtR svg.spielerFigur { transform: rotate(64deg) translate(5px, 3px); transform-origin: 50% 88%; }
+.feldFigur.geschlagen svg.spielerFigur { transform: rotate(82deg) translateY(9px); transform-origin: 50% 92%; filter: brightness(.78); }
 .feldFigur svg { width: 100%; height: auto; }
 .feldFigur.jubel svg { animation: torHuepfen .4s ease-in-out 4; }
 .feldFigur.torschuetze svg { filter: drop-shadow(0 0 6px #ffd700); }
@@ -155,6 +185,7 @@ svg.karikatur { max-width: 100%; height: auto; }
   button.aktion { font-size: 11px; min-height: 44px; padding: 8px 1px; }
   #inhalt { padding: 5px; }
   .spielerKarte { width: 74px; }
-  #spielfeld { height: 190px; }
+  #spielfeld { width: 100%; }
+  .schiriBox { width: 96px; flex-basis: 96px; }
   .startKopf { font-size: 24px; }
 }
